@@ -39,7 +39,7 @@ curl -X POST localhost:8000/api/tasks -d '{"title":"Port Laravela – ZAM-41","h
 - `./sakosan down` / `up` (503 `Service Unavailable` dla wszystkich żądań) i `./sakosan about`.
 - Log na taśmie magnetycznej H: każde żądanie to blok TM, a `./sakosan pail [N]` wypisuje ostatnie N wpisów (domyślnie 20) w formacie `laravel.log` (`[2026-12-06 20:43:52] local.WARNING: GET /api/nope 404 {"user_id":8}`). Bez śledzenia na żywo: działający program trzyma blokadę taśmy i bębna.
 - `./sakosan migrate` jak w Laravelu: `INFO  Nothing to migrate.` albo tylko oczekujące migracje z `DONE`; `migrate:status` z kolumną `Batch / Status` (`[2] Ran`, `Pending`); `migrate:fresh` z `Dropping all tables`. Migracje dalej są fragmentami programu głównego, a `make build` (`framework/cgi/migrations.awk`) owija każde `( )=SCH(…)` w migrator `MIG` z podprogramem wypisującym nazwę.
-- `./sakosan inspire`, `./sakosan list` i skróty nazw jak w artisanie: `sakosan abo` to `about`, `mak:mod` to `make:model`, dwuznaczny skrót daje `Did you mean one of these?`.
+- `sakosan` to sam operator: buduje `./application` i podaje mu `CMD`, liczby losowe, czas i bajty polecenia. Wszystkie komendy (frameworka i aplikacji) zgłaszają się w SAKO przez `( )=CMD(SYGNATURA(), OBSŁUGA())`: dopasowanie nazwy i skrótu jak w artisanie (`abo` → `about`, `mak:mod` → `make:model`, `mi:` → `Did you mean one of these?`), `list` z przestrzeniami nazw, opisy i `Command "x" is not defined.` liczy program SAKO w kilku przebiegach. Operator robi tylko to, czego SAKO nie umie: zapisuje pliki (`#FILE`) i uruchamia `make test` (`#OPERATOR TEST`). Jest też `./sakosan inspire`.
 - `./sakosan make:model Post` i `make:migration create_posts_table`: SAKO pisze kod SAKO (model z polami `id`, `name`, `created_at`, `updated_at` i migrację z datą w nazwie), a `sakosan` zapisuje pliki.
 - Testy w SAKO: `make test` (albo `./sakosan test`) dokleja `framework/tests` i `<app>/tests` do `./application-dev` z bębnem w pamięci i wypisuje wynik jak Pest (`PASS`, `✓`, `Failed asserting that 3 is identical to 4.`, `Tests: 11 passed (36 assertions)`).
 - Front bez zależności (`example/resources/`, pod `/app`): logowanie i rejestracja, moje zadania ze statystykami, filtrami, edycją i opisem, zmiana hasła, ekran przerwy technicznej. Admin dostaje listę użytkowników (sortowanie po kolumnach, też po liczbie zadań, filtry w nagłówkach, strony) i ekran edycji użytkownika: profil, rola admina, nowe hasło bez starego (tylko admin) i usunięcie konta. Formularze nie mają walidacji przeglądarki: błędy 422 przychodzą z SAKO i pokazują się przy polach.
@@ -85,9 +85,9 @@ framework/kernel/1-head.sako   deklaracje, polecenie z 1. wiersza (HTTP, MIGRATE
 <app>/database/migrations/*    ( )=SCH(TSK(), FRSH)
 framework/kernel/2-http.sako   parsowanie żądania, zapis na bęben
 <app>/api.sako                 ( )=APP(GET, TSK(), IDX()) ...
-framework/kernel/3-tail.sako   404 / 405, komendy frameworka (inspire, pail, make)
-<app>/console.sako             ( )=CMD(RPT(), REP()) ...
-framework/kernel/4-end.sako    down, up, about, list, wpis do logu, STOP
+framework/kernel/3-tail.sako   404 / 405, konsola: komendy frameworka bez przestrzeni nazw
+<app>/console.sako             ( )=CMD(ADC(), ADH()) ...  (przestrzeń app:)
+framework/kernel/4-end.sako    make:*, migrate:*, route:list, wybór komendy, akcje jądra, log, STOP
 framework/kernel/5-no-tests    (make test: wygenerowany przebieg testów)
 framework/*.sako               podprogramy frameworka
 <app>/models, <app>/controllers
@@ -183,6 +183,7 @@ Bycie adminem to sprawa aplikacji, nie frameworka: przykład ma tabelę `admins`
 | 15–19 | limit żądań (zostało, limit, `Retry-After`), status odpowiedzi do logu, czy metoda QUERY |
 | 84, 86 | `?zapytanie`: początek i koniec w bajtach żądania |
 | 88, 90 | czas od operatora (sekundy od 1970, liczba ułamkowa), skrót adresu IP klienta |
+| 92–97 | konsola: licznik zgłoszeń komend, dokładna, ile skrótów, ostatni skrót, wybrana, akcja jądra |
 | 318–340 | migrator: tryb, liczba oczekujących, ostatni batch, 320+T batch tabeli T |
 | 5120 | jawne hasło do `Hash::make` po walidacji |
 | 5, 6 | zalogowany użytkownik i jego sesja (z tokenu), 0 = gość |
@@ -224,7 +225,7 @@ public/           DocumentRoot: .htaccess, index.cgi, resources/ (kopia z aplika
 database/         beben.bin
 docker/           Dockerfile (sako.rs z GitHuba + httpd:2.4), apache.conf, entrypoint
 sako.ini          konfiguracja maszyny, wbudowywana w ./application
-sakosan           artisan: make build + polecenie na wejście aplikacji
+sakosan           artisan: operator (make build, bajty polecenia na wejście, pliki, make test)
 ```
 
 ## Ograniczenia (na razie)

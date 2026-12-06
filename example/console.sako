@@ -3,5 +3,5 @@ K) ROUTES/CONSOLE.PHP -- KOMENDY APLIKACJI (FRAGMENT PROGRAMU GLOWNEGO)
 K) ( )=CMD(SYGNATURA(), OBSLUGA());  ./SAKOSAN APP:REPORT [ID], APP:ADMIN ID
 K) ================================================================
 CALKOWITE : RPT(), ADC()
-( )=CMD(RPT(), REP())
 ( )=CMD(ADC(), ADH())
+( )=CMD(RPT(), REP())

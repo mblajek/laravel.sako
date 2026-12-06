@@ -1,7 +1,11 @@
 #!/usr/bin/env bash
-# Laravel SAKO: sakosan (artisan). Każde polecenie to `make build` i wysłanie
-# polecenia na wejście skompilowanej aplikacji, która sama je wykonuje.
-# Nazwy komend można skracać jak w artisanie (Symfony Console): mak:mig, abo, r:l.
+# Laravel SAKO: sakosan (artisan). Komendy, ich opisy, lista, skróty nazw (mak:mig, abo)
+# i błędy są w SAKO (framework/console.sako, ( )=CMD(...) w programie głównym).
+# Ten skrypt jest tylko operatorem ZAM-41: buduje ./application, podaje mu "CMD",
+# dwie liczby losowe, czas i bajty polecenia, a z wyjścia robi znaki UTF-8.
+# Program SAKO nie pisze plików i nie uruchamia innych programów, więc prosi o to operatora:
+#   #FILE ścieżka ... #END   zapis pliku w app/ albo example/ (make:model, make:migration)
+#   #OPERATOR TEST           make test (testy są w osobnym ./application-dev)
 set -euo pipefail
 cd "$(dirname "$0")"
 
@@ -11,117 +15,32 @@ if ! command -v "${SAKO:-sako}" >/dev/null 2>&1; then
 fi
 
 export LC_ALL=C
-decode() { awk -v raw=1 -f framework/cgi/decode.awk; }
-built=
-build() { [ -n "$built" ] || { make -s build >/dev/null || exit 1; built=1; }; }
-run() { build; printf '%s\n' "$1" | ./application | decode; }
-# Komenda z CMD (framework i console.sako): nazwa z argumentami jako bajty, jak treść żądania HTTP.
-cmd() {
-    build
-    { echo CMD; printf '%s' "$*" | od -An -v -tu1 | awk '
+make -s build >/dev/null || exit 1
+[ $# -gt 0 ] || set -- list
+
+out=$({
+    echo CMD
+    od -An -N8 -tu4 /dev/urandom | awk '{ print $1 % 4194304; print $2 % 4194304 }'
+    echo "$(date +%s)."
+    printf '%s' "$*" | od -An -v -tu1 | awk '
         { for (i = 1; i <= NF; i++) b[n++] = $i }
         END { print n + 1; for (i = 0; i < n; i++) printf "%s ", b[i]; print 0; print "*" }'
-    } | ./application | decode
-}
+} | ./application | awk -v raw=1 -f framework/cgi/decode.awk)
 
-# Komendy obsługiwane tutaj albo przez polecenia jądra (nazwa, opis).
-builtin_commands() {
-    cat <<'EOF'
-about           Display basic information about your application
-build           Glue the sources together and build ./application (sako -z)
-down            Put the application into maintenance mode (503)
-list            List commands
-make:migration  Create a new migration file (SAKO writes SAKO)
-make:model      Create a new model with its migration
-migrate         Run the database migrations (on the drum)
-migrate:fresh   Drop all tables and re-run all migrations
-migrate:status  Show the status of each migration
-route:list      List all registered routes
-test            Run the application tests (make test)
-up              Bring the application out of maintenance mode
-EOF
-}
-# Wszystkie komendy: wbudowane i te, które aplikacja wypisuje sama (LIST, tryb 4).
-all_commands() {
-    { builtin_commands; run LIST | sed 's/^ *//' | grep -v -e '^$' -e '^make '; } \
-        | awk '{ n = $1; ns = index(n, ":") ? substr(n, 1, index(n, ":") - 1) : ""; print ns "\t" n "\t" $0 }' \
-        | sort -t "$(printf '\t')" -k1,1 -k2,2 | cut -f3-
-}
+if grep -qx '#OPERATOR TEST' <<<"$out"; then exec make -s test; fi
 
-usage() {
-    echo "Laravel SAKO Framework 1.0 (SAKO, ZAM-41 dialect)"
-    echo
-    echo "Usage:"
-    echo "  sakosan <command> [arguments]"
-    echo
-    echo "Available commands:"
-    all_commands | awk '
-        { name = $1; desc = substr($0, index($0, $2)) }
-        { ns = (index(name, ":") ? substr(name, 1, index(name, ":") - 1) : "") }
-        ns != "" && ns != last { print " " ns; last = ns }
-        { printf "  %-18s %s\n", name, desc }'
-}
-
-# Skrót -> pełna nazwa: każdy człon to początek członu nazwy (mak:mig -> make:migration).
-resolve() {
-    local want=$1 names matches
-    # wbudowane bez uruchamiania aplikacji (każde uruchomienie blokuje bęben i taśmę)
-    if builtin_commands | awk '{ print $1 }' | grep -qx -- "$want"; then echo "$want"; return; fi
-    names=$(all_commands | awk '{ print $1 }')
-    if grep -qx -- "$want" <<<"$names"; then echo "$want"; return; fi
-    matches=$(awk -v w="$want" '
-        BEGIN { n = split(w, p, ":") }
-        { k = split($1, q, ":"); if (k != n) next
-          for (i = 1; i <= n; i++) if (index(q[i], p[i]) != 1) next
-          print $1 }' <<<"$names")
-    case $(grep -c . <<<"$matches") in
-        1) echo "$matches" ;;
-        0) printf '\n  ERROR  Command "%s" is not defined.\n\n' "$want" >&2; exit 1 ;;
-        *) printf '\n  ERROR  Command "%s" is ambiguous. Did you mean one of these?\n\n' "$want" >&2
-           sed 's/^/    /' <<<"$matches" >&2; echo >&2; exit 1 ;;
-    esac
-}
-
-# make:model / make:migration: SAKO wypisuje pliki (#FILE ścieżka ... #END), a my je
-# zapisujemy w app/ albo example/, jak operator perforatora.
-generate() {
-    local src out f t
-    src=$([ -f app/api.sako ] && echo app || echo example)
-    t=$(date +%s)
-    out=$(cmd make "$@" "$((t / 86400))" "$((t % 86400))")
-    if grep -q '^#USAGE' <<<"$out"; then
-        printf '\n  ERROR  Usage: %s\n\n' "$(sed -n 's/^#USAGE //p' <<<"$out")" >&2; exit 1
-    fi
-    for f in $(sed -n 's/^#FILE //p' <<<"$out"); do
-        if [ -e "$src/$f" ]; then printf '\n  ERROR  File [%s] already exists.\n\n' "$src/$f" >&2; exit 1; fi
-        mkdir -p "$(dirname "$src/$f")"
-    done
-    awk -v src="$src" '/^#FILE / { f = src "/" $2; next } /^#END/ { f = ""; next } f != "" { print > f }' <<<"$out"
-    echo
-    for f in $(sed -n 's/^#FILE //p' <<<"$out"); do
-        case $f in models/*) t=Model ;; *) t=Migration ;; esac
-        printf '   INFO  %s [%s] created successfully.\n' "$t" "$src/$f"
+src=$([ -f app/api.sako ] && echo app || echo example)
+files=$(sed -n 's/^#FILE //p' <<<"$out")
+for f in $files; do
+    if [ -e "$src/$f" ]; then printf '\n   ERROR  File [%s] already exists.\n\n' "$src/$f" >&2; exit 1; fi
+    mkdir -p "$(dirname "$src/$f")"
+done
+awk -v src="$src" '/^#FILE / { f = src "/" $2; next } /^#END$/ { f = ""; next } f != "" { print > f; next } { print }' <<<"$out"
+if [ -n "$files" ]; then
+    for f in $files; do
+        case $f in models/*) kind=Model ;; *) kind=Migration ;; esac
+        printf '   INFO  %s [%s] created successfully.\n' "$kind" "$src/$f"
     done
     echo
-}
-
-name=${1:-list}
-[ $# -gt 0 ] && shift
-name=$(resolve "$name")
-case $name in
-    list)           usage ;;
-    build)          make -s build ;;
-    migrate)        run MIGRATE ;;
-    migrate:fresh)  run MIGRATE:FRESH ;;
-    migrate:status) run MIGRATE:STATUS ;;
-    route:list)     run ROUTE:LIST ;;
-    down)           run DOWN ;;
-    up)             run UP ;;
-    about)          run ABOUT ;;
-    test)           make -s test ;;
-    make:model)     generate model "$@" ;;
-    make:migration) generate migration "$@" ;;
-    inspire)        cmd inspire "$RANDOM" ;;
-    pail)           cmd pail "${1:-20}" ;;
-    *)              cmd "$name" "$@" ;;
-esac
+fi
+! grep -q '^  ERROR  ' <<<"$out"
