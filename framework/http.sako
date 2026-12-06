@@ -149,6 +149,37 @@ TEKST
 "}
 LINIA
 WROC
+K) FKF: DELETE ZABLOKOWANY PRZEZ RESTRICTONDELETE (KOMUNIKAT JAK Z SQLITE)
+PODPROGRAM : ( )=FKF(M(), ID)
+CALKOWITE : M(), ID
+( )=HDR(500)
+TEKST
+{"message":"SQLSTATE[23000]: Integrity constraint violation: 19 FOREIGN KEY constraint failed (Connection: sqlite, SQL: delete from
+SPACJA 1
+( )=PCH(92)
+( )=PCH(34)
+( )=PNM(M())
+( )=PCH(92)
+( )=PCH(34)
+SPACJA 1
+TEKST
+where
+SPACJA 1
+( )=PCH(92)
+( )=PCH(34)
+TEKST
+id
+( )=PCH(92)
+( )=PCH(34)
+SPACJA 1
+TEKST
+=
+SPACJA 1
+( )=PDG(ID, 1)
+TEKST
+)"}
+LINIA
+WROC
 K) RNT: TABELA NIE ISTNIEJE (NIE BYLO SAKOSAN MIGRATE)
 PODPROGRAM : ( )=RNT(M())
 CALKOWITE : M()

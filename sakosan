@@ -35,6 +35,7 @@ make:migration  Create a new migration file (SAKO writes SAKO)
 make:model      Create a new model with its migration
 migrate         Run the database migrations (on the drum)
 migrate:fresh   Drop all tables and re-run all migrations
+migrate:status  Show the status of each migration
 route:list      List all registered routes
 test            Run the application tests (make test)
 up              Bring the application out of maintenance mode
@@ -110,6 +111,7 @@ case $name in
     build)          make -s build ;;
     migrate)        run MIGRATE ;;
     migrate:fresh)  run MIGRATE:FRESH ;;
+    migrate:status) run MIGRATE:STATUS ;;
     route:list)     run ROUTE:LIST ;;
     down)           run DOWN ;;
     up)             run UP ;;

@@ -91,3 +91,24 @@ TEKST
 {"message":"You cannot revoke your own admin role.","errors":{"user_id":["You cannot revoke your own admin role."]}}
 LINIA
 WROC
+K) ================================================================
+K) USERCONTROLLER@DESTROY: $USER->TASKS()->DELETE(); $USER->DELETE();
+K) ZADANIA USUWAMY JAWNIE (KLUCZ OBCY MA RESTRICTONDELETE), SESJE ZNIKAJA
+K) KASKADOWO, A ADMINA RESTRICT NIE POZWOLI USUNAC (NAJPIERW ODEBRAC ROLE).
+K) ================================================================
+PODPROGRAM : ( )=UDS(M(), A, R)
+CALKOWITE : MAUI, MTUI
+MAUI = 1
+MTUI = 4
+CALKOWITE : M(), A, R, TSK(), ADM(), L, N, I, ID, B
+BLOK (127) : L
+GDY A > 0 : 1, INACZEJ 9
+1) CZYTAJ Z BEBNA OD A+2 : ID
+(B) = HON(ADM(), MAUI, ID)
+GDY B > 0 : 9, INACZEJ 2
+2) (*L, N) = HMN(TSK(), MTUI, ID)
+GDY N > 0 : 3, INACZEJ 9
+3) *) ( )=FRE(L(I))
+POWTORZ : I=0(1)N-1
+9) ( )=DST(M(), A, R)
+WROC

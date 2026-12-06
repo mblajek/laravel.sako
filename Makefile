@@ -14,7 +14,7 @@ B    := var/build
 # Migracje frameworka i aplikacji razem, po nazwie pliku (data na początku), jak w Laravelu.
 MIGRATIONS := $(shell ls framework/database/migrations/*.sako $(SRC)/database/migrations/*.sako 2>/dev/null \
                 | awk -F/ '{ print $$NF " " $$0 }' | sort | cut -d' ' -f2)
-KERNEL := framework/kernel/1-head.sako $(MIGRATIONS) framework/kernel/2-http.sako $(SRC)/api.sako \
+KERNEL := framework/kernel/1-head.sako $(B)/migrations.sako framework/kernel/2-http.sako $(SRC)/api.sako \
           framework/kernel/3-tail.sako $(wildcard $(SRC)/console.sako) framework/kernel/4-end.sako
 TESTS  := $(wildcard framework/tests/*.sako $(SRC)/tests/*.sako)
 
@@ -31,10 +31,11 @@ bash:
 
 build:
 	@mkdir -p $(B) var/log var/tmp
+	awk -v subs=$(B)/migration-names.sako -f framework/cgi/migrations.awk $(MIGRATIONS) > $(B)/migrations.sako
 	cat $(KERNEL) framework/kernel/5-no-tests.sako > $(B)/kernel.sako
 	cat framework/*.sako framework/models/*.sako > $(B)/framework.sako
 	cat $(wildcard $(SRC)/models/*.sako $(SRC)/controllers/*.sako $(SRC)/gates/*.sako $(SRC)/commands/*.sako) > $(B)/app.sako
-	cat $(B)/kernel.sako $(B)/framework.sako $(B)/app.sako > $(B)/build.sako
+	cat $(B)/kernel.sako $(B)/framework.sako $(B)/app.sako $(B)/migration-names.sako > $(B)/build.sako
 	echo KONIEC >> $(B)/build.sako
 	$(SAKO) -m sako.ini -z application $(B)/build.sako
 	rm -rf public/resources
@@ -45,7 +46,7 @@ example:
 
 test: build
 	@awk -f framework/cgi/tests.awk $(TESTS) > $(B)/tests.sako
-	@cat $(KERNEL) $(B)/tests.sako $(B)/framework.sako $(B)/app.sako $(TESTS) > $(B)/build-dev.sako
+	@cat $(KERNEL) $(B)/tests.sako $(B)/framework.sako $(B)/app.sako $(B)/migration-names.sako $(TESTS) > $(B)/build-dev.sako
 	@echo KONIEC >> $(B)/build-dev.sako
 	@printf 'beben = 64k\n' > $(B)/sako-dev.ini
 	@$(SAKO) -m $(B)/sako-dev.ini -z application-dev $(B)/build-dev.sako

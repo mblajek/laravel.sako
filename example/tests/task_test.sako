@@ -59,3 +59,30 @@ POWTORZ : I=1(1)3
 (C) = ILE(A2)
 ( )=ASM(0, C)
 WROC
+PODPROGRAM : ( )=TRD(X)
+CALKOWITE : MTUI
+MTUI = 4
+CALKOWITE : X, USR(), TSK(), A, U, B, ID, T, MSK, OFF, F, R
+GDY X = 0 : 90, INACZEJ 1
+90) TEKST
+a user with tasks is protected by restrictOnDelete
+WROC
+1) F = 2
+( )=SCH(USR(), F)
+( )=SCH(TSK(), F)
+MSK = 1
+T = 1
+(A, U) = NEW(USR())
+PISZ NA BEBEN OD A : T, MSK, U
+T = TSK(1)
+(B, ID) = NEW(TSK())
+PISZ NA BEBEN OD B : T, MSK, ID
+(OFF) = FOF(TSK(), MTUI)
+PISZ NA BEBEN OD B+OFF : U
+T = 1
+(R) = RST(T, U)
+( )=ASM(1, R)
+( )=FRE(B)
+(R) = RST(T, U)
+( )=ASM(0, R)
+WROC
