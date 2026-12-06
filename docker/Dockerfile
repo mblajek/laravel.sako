@@ -1,4 +1,4 @@
-# Laravel SAKO: Apache + interpreter sako.rs.
+# Laravel SAKO: Apache + the sako.rs interpreter.
 FROM rust:1-trixie AS sako
 ARG SAKO_REPO=https://github.com/mblajek/sako.rs.git
 ARG SAKO_REF=master

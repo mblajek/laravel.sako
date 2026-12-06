@@ -1,18 +1,18 @@
 #!/usr/bin/env bash
-# Laravel SAKO: sakosan (artisan). Komendy, ich opisy, lista, skróty nazw (mak:mig, abo)
-# i błędy są w SAKO (framework/console.sako, ( )=CMD(...) w programie głównym).
-# Ten skrypt jest tylko operatorem ZAM-41: buduje ./application, podaje mu "CMD",
-# dwie liczby losowe, czas i bajty polecenia, a z wyjścia robi znaki UTF-8.
-# Komunikaty taśmy na konsolę operatora (ZMIEN SZPULE przy rotacji logu, miękkie XZ przy
-# pustej szpuli, które program i tak sprawdza przez CHR) pomijamy.
-# Program SAKO nie pisze plików i nie uruchamia innych programów, więc prosi o to operatora:
-#   #FILE ścieżka ... #END   zapis pliku w app/ albo example/ (make:model, make:migration)
-#   #OPERATOR TEST           make test (testy są w osobnym ./application-dev)
+# Laravel SAKO: sakosan (artisan). Commands, their descriptions, the list, name abbreviations
+# (mak:mig, abo) and errors all live in SAKO (framework/console.sako, ( )=CMD(...) in the main program).
+# This script is only the ZAM-41 operator: it builds ./application, feeds it "CMD", two random
+# numbers, the time and the command's bytes, and turns the output into UTF-8 characters.
+# Tape messages on the operator's console (ZMIEN SZPULE when the log rotates, soft XZ on an
+# empty reel, which the program checks through CHR anyway) are dropped.
+# A SAKO program cannot write files or run other programs, so it asks the operator:
+#   #FILE path ... #END   write a file in app/ or example/ (make:model, make:migration)
+#   #OPERATOR TEST        make test (the tests live in a separate ./application-dev)
 set -euo pipefail
 cd "$(dirname "$0")"
 
 if ! command -v "${SAKO:-sako}" >/dev/null 2>&1; then
-    # Na hoście nie ma interpretera: polecenie wykonuje kontener.
+    # No interpreter on the host: the container runs the command.
     exec docker compose exec -T -u "$(id -u):$(id -g)" laravel ./sakosan "$@"
 fi
 

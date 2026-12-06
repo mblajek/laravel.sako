@@ -65,10 +65,10 @@ TEKST
 DRUKUJ (3) : NT
 SPACJA 1
 TEKST
-zadań, zrobione
+tasks, done
 DRUKUJ (3) : DN
 TEKST
-, godzin
+, hours
 DRUKUJ (3, 2) : S
 LINIA
 9) POWTORZ : I=0(1)NU-1

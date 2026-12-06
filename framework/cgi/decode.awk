@@ -1,6 +1,6 @@
-# Laravel SAKO: dekoder wyjścia aplikacji (LC_ALL=C, bajty).
-# Nagłówki CGI przechodzą bez zmian (chyba że raw=1). W treści token "[" + liczba
-# (z PCH: TEKST "[" i DRUKUJ (3)) to znak Unicode o tym numerze, zapisany w UTF-8.
+# Laravel SAKO: the application's output decoder (LC_ALL=C, bytes).
+# CGI headers pass unchanged (unless raw=1). In the body a "[" + number token
+# (from PCH: TEKST "[" and DRUKUJ (3)) is the Unicode character with that number, written as UTF-8.
 function u8(c) {
     if (c == 0) return ""
     if (c < 128) return sprintf("%c", c)

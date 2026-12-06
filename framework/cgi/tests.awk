@@ -1,7 +1,7 @@
-# Laravel SAKO: make test. Z plików */tests/*.sako robi fragment programu głównego
-# (etykieta 900, za 4-end): dla każdego pliku najpierw wszystkie testy po cichu
-# (TRN), potem PASS/FAIL z nazwą pliku (TFL) i wiersz każdego testu (TRP), jak Pest.
-# Test to każdy podprogram "PODPROGRAM : ( )=NAZWA(X)" w pliku testów.
+# Laravel SAKO: make test. Turns */tests/*.sako into a fragment of the main program
+# (label 900, after 4-end): for each file all tests run silently first (TRN), then
+# PASS/FAIL with the file name (TFL) and one line per test (TRP), like Pest.
+# A test is every "PODPROGRAM : ( )=NAME(X)" subroutine in a test file.
 function flush(   i) {
     print "( )=TFS(MODE)"
     for (i = 1; i <= n; i++) print "( )=TRN(" t[i] "())"

@@ -1,17 +1,16 @@
-# Laravel SAKO: budowanie. Prekompilator w wersji 0 to `cat` (pomysł 0 z planu).
-# Program główny SAKO musi być ciągły, więc kernel jest sklejany z kawałków:
-#   1-head + migracje (framework i aplikacji, po nazwie pliku) + 2-http + api.sako
-#   + 3-tail + console.sako + 4-end                                        -> var/build/kernel.sako
-#   framework/*.sako, framework/models/*.sako        -> var/build/framework.sako
-#   modele, kontrolery, bramki i komendy aplikacji   -> var/build/app.sako
-# Kod aplikacji: app/ (osobne repozytorium), a bez niego example/.
-# make test: to samo plus testy z framework/tests i $(SRC)/tests -> ./application-dev
-# z wbudowanym sako-dev.ini (osobny bęben database/beben-dev.bin i taśma var/log/laravel-dev.tape).
+# Laravel SAKO: the build. A SAKO main program must be contiguous, so the kernel is glued together:
+#   1-head + migrations (framework and app, by file name, wrapped by the migrator) + 2-http
+#   + api.sako + 3-tail + console.sako + 4-end + 5-no-tests            -> var/build/kernel.sako
+#   framework/*.sako, framework/models/*.sako           -> var/build/framework.sako
+#   the app's models, controllers, gates and commands   -> var/build/app.sako
+# Application code: app/ (a separate repository), otherwise example/.
+# make test: the same plus the tests from framework/tests and $(SRC)/tests -> ./application-dev
+# with sako-dev.ini embedded (its own drum database/beben-dev.bin and tape var/log/laravel-dev.tape).
 
 SRC  ?= $(if $(wildcard app/api.sako),app,example)
 SAKO ?= sako
 B    := var/build
-# Migracje frameworka i aplikacji razem, po nazwie pliku (data na początku), jak w Laravelu.
+# Framework and app migrations together, ordered by file name (date first), as in Laravel.
 MIGRATIONS := $(shell ls framework/database/migrations/*.sako $(SRC)/database/migrations/*.sako 2>/dev/null \
                 | awk -F/ '{ print $$NF " " $$0 }' | sort | cut -d' ' -f2)
 KERNEL := framework/kernel/1-head.sako $(B)/migrations.sako framework/kernel/2-http.sako $(SRC)/api.sako \

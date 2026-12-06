@@ -1,14 +1,14 @@
 #!/bin/sh
-# Laravel SAKO: operator ZAM-41. Tymczasowa integracja CGI (sh + od + awk).
-# Wejście aplikacji: wiersz HTTP, dwie liczby losowe, czas, skrót adresu IP klienta (rate limiter),
-# liczba bajtów N+1, bajty "METODA URI\nAUTHORIZATION\nTREŚĆ" jako
-# liczby dziesiętne zakończone zerem, wiersz z gwiazdką (CZYTAJ : *B).
-# Wyjście: nagłówki bez zmian, w treści tokeny "[ NN" zamieniane na znaki UTF-8.
+# Laravel SAKO: the ZAM-41 operator. A temporary CGI integration (sh + od + awk).
+# The application's input: an HTTP line, two random numbers, the time, a hash of the client's
+# IP address (rate limiter), the byte count N+1, the bytes of "METHOD URI\nAUTHORIZATION\nBODY"
+# as decimal numbers ending with zero, and a line with an asterisk (CZYTAJ : *B).
+# Output: headers unchanged, "[ NN" tokens in the body turned into UTF-8 characters.
 cd "$(dirname "$0")/.." || exit 1
 export LC_ALL=C
 mkdir -p var/tmp var/log
 t=var/tmp/req.$$
-# Kostka operatora: dwie liczby po 22 bity (sól, sekret tokenu) i zegar ścienny (date +%s).
+# The operator's dice: two 22-bit numbers (salt, token secret) and the wall clock (date +%s).
 set -- $(od -An -N8 -tu4 /dev/urandom) "$(date +%s)"
 
 {

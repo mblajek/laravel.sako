@@ -1,11 +1,11 @@
-# Laravel SAKO: make build. Migracje (fragmenty programu głównego) dostają migrator:
-# każde "( )=SCH(MODEL(), FRSH)" staje się "( )=MIG(MODEL(), Mnn())", gdzie Mnn to
-# wygenerowany podprogram wypisujący nazwę migracji i kropki do kolumny statusu.
-# Dzięki temu MIG sam decyduje, czy i co wypisać: migrate (tylko oczekujące),
-# migrate:fresh, migrate:status. Nazwa pochodzi z baneru tuż przed wywołaniem
-# ("SPACJA 2", "TEKST", nazwa); baner jest usuwany, a bez niego nazwą jest nazwa pliku.
-# Pozostałe wiersze migracji (także inne TEKST i SPACJA) przechodzą bez zmian.
-# Wyjście: fragment na stdout, podprogramy Mnn do pliku subs.
+# Laravel SAKO: make build. Migrations (fragments of the main program) get a migrator:
+# every "( )=SCH(MODEL(), FRSH)" becomes "( )=MIG(MODEL(), Mnn())", where Mnn is a
+# generated subroutine printing the migration's name and the dots up to the status column.
+# This way MIG decides what to print: migrate (pending only), migrate:fresh, migrate:status.
+# The name comes from the banner right before the call ("SPACJA 2", "TEKST", name); the
+# banner is removed, and without it the name is the file name. Other lines of a migration
+# (other TEKST and SPACJA too) pass unchanged.
+# Output: the fragment on stdout, the Mnn subroutines into the subs file.
 function sch(i) { return line[i] ~ /\( \)=SCH\([A-Z][A-Z0-9]*\(\), *[A-Z0-9]+\)/ }
 function flush(   i, name, base, model, m, dots) {
     base = file; sub(/.*\//, "", base); sub(/\.sako$/, "", base)
