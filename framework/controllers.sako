@@ -1,0 +1,85 @@
+K) ================================================================
+K) DOMYSLNE KONTROLERY ZASOBU (ROUTE::APIRESOURCE):
+K) IDX (INDEX I SHOW), STO (STORE), UPD (UPDATE), DST (DESTROY).
+K) KAZDY DOSTAJE ( )=C(MODEL(), A, R): A ADRES OBIEKTU Z /ID (0 GDY
+K) BEZ ID), R ADRES OBIEKTU ZBUDOWANEGO Z TRESCI ZADANIA.
+K) ================================================================
+PODPROGRAM : ( )=IDX(M(), A, R)
+CALKOWITE : M(), A, R, L, N
+BLOK (127) : L
+GDY A > 0 : 1, INACZEJ 2
+1) ( )=HDR(200)
+TEKST
+{"data":
+( )=JOB(M(), A)
+TEKST
+}
+LINIA
+WROC
+2) ( )=DBQ(M())
+(*L, N) = DBG(0, 127)
+( )=HDR(200)
+( )=JLS(M(), *L, N)
+WROC
+PODPROGRAM : ( )=STO(M(), A, R)
+CALKOWITE : M(), A, R, T, HB, NX, ID, BA, MSK
+T = M(1)
+HB = 8192◊T
+CZYTAJ Z BEBNA OD HB+1 : NX
+GDY NX > 127 : 8, INACZEJ 1
+1) ID = NX
+BA = HB + 64◊ID
+( )=CPY(M(), R, BA, 1)
+MSK = 2*M(0) - 1
+PISZ NA BEBEN OD BA : T, MSK, ID
+NX = NX + 1
+PISZ NA BEBEN OD HB+1 : NX
+( )=HDR(201)
+TEKST
+{"data":
+( )=JOB(M(), BA)
+TEKST
+}
+LINIA
+WROC
+8) ( )=RER(507, 5)
+WROC
+PODPROGRAM : ( )=UPD(M(), A, R)
+CALKOWITE : M(), A, R
+GDY A > 0 : 1, INACZEJ 9
+1) ( )=CPY(M(), R, A, 0)
+( )=HDR(200)
+TEKST
+{"data":
+( )=JOB(M(), A)
+TEKST
+}
+LINIA
+WROC
+9) ( )=RER(405, 2)
+WROC
+PODPROGRAM : ( )=DST(M(), A, R)
+CALKOWITE : M(), A, R, Z
+GDY A > 0 : 1, INACZEJ 9
+1) Z = 0
+PISZ NA BEBEN OD A : Z
+( )=HDR(204)
+WROC
+9) ( )=RER(405, 2)
+WROC
+K) CPY: POLA (BEZ ID) Z OBIEKTU S DO D; ALL=0 TYLKO POLA Z MASKI S
+PODPROGRAM : ( )=CPY(M(), S, D, ALL)
+CALKOWITE : M(), S, D, ALL, F, J, MSK, OFF, SZ, W
+BLOK (63) : W
+F = M(0)
+CZYTAJ Z BEBNA OD S+1 : MSK
+GDY F > 1 : 1, INACZEJ 9
+1) *) GDY ALL = 1 : 3, INACZEJ 2
+2) GDY MOD(DIV(MSK, 2*J), 2) = 1 : 3, INACZEJ 4
+3) (OFF) = FOF(M(), J)
+(SZ) = FSZ(M(), J)
+STRUKTURA (SZ-1) : W
+CZYTAJ Z BEBNA OD S+OFF : *W
+PISZ NA BEBEN OD D+OFF : *W
+4) POWTORZ : J=1(1)F-1
+9) WROC

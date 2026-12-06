@@ -1,0 +1,77 @@
+K) ================================================================
+K) HASH::MAKE / HASH::CHECK -- SAKO-41-CRYPT
+K) ARX (DODAWANIE, OBROT, XOR) NA SLOWACH 24-BITOWYCH, JAK W BCRYPCIE:
+K) SOL (DWA SLOWA OD OPERATORA) I KOSZT (2**KOSZT PRZEBIEGOW PRZEZ HASLO).
+K) WYRAZENIA LOGICZNE ZAM-41 (G 140-151): A [ X◊Y (AND), X+Y (OR),
+K) -X (NOT), X*N (OBROT CYKLICZNY W LEWO, X*(-N) W PRAWO).
+K) NIE JEST TO KRYPTOGRAFIA DOWIEDZIONA. JEST Z 1962 I MA SOL.
+K) ================================================================
+K) HSH: (*H) = HSH(*P, L, S1, S2, KOSZT) -> 4 SLOWA SKROTU W H
+PODPROGRAM : (*H) = HSH(*P, L, S1, S2, CST)
+CALKOWITE : H, P, L, S1, S2, CST, A, B, C, D, I, K, N, X
+STRUKTURA (3) : H
+A [ 01234567
+B [ 76543210
+C [ 52525252
+D [ 25252525
+(A) = XOR(A, S1)
+(B) = XOR(B, S2)
+(C) = XOR(C, CST)
+(D) = XOR(D, L)
+N = 2*CST
+K = 1
+1) GDY L > 0 : 2, INACZEJ 4
+2) STRUKTURA (L-1) : P
+*) X = P(I)
+(A) = ADD(A, X)
+(A, B, C, D) = RND(A, B, C, D)
+POWTORZ : I=0(1)L-1
+4) (B) = XOR(B, S1)
+(C) = XOR(C, S2)
+(A, B, C, D) = RND(A, B, C, D)
+K = K + 1
+GDY K > N : 5, INACZEJ 1
+5) *) (A, B, C, D) = RND(A, B, C, D)
+POWTORZ : I=1(1)8
+H(0) = A
+H(1) = B
+H(2) = C
+H(3) = D
+WROC
+K) RND: JEDNA RUNDA NA CZTERECH SLOWACH (JAK CWIERCRUNDA CHACHA)
+PODPROGRAM : (A, B, C, D) = RND(A1, B1, C1, D1)
+CALKOWITE : A, B, C, D, A1, B1, C1, D1, X
+A = A1
+B = B1
+C = C1
+D = D1
+(A) = ADD(A, B)
+(X) = XOR(D, A)
+D [ X*8
+(C) = ADD(C, D)
+(X) = XOR(B, C)
+B [ X*7
+(A) = ADD(A, B)
+(X) = XOR(D, A)
+D [ X*5
+(C) = ADD(C, D)
+(X) = XOR(B, C)
+B [ X*11
+WROC
+K) XOR: (X AND NOT Y) OR (NOT X AND Y)
+PODPROGRAM : (R) = XOR(X, Y)
+CALKOWITE : R, X, Y
+R [ X◊(-Y) + (-X)◊Y
+WROC
+K) ADD: X + Y MOD 2**24 W DWOCH POLOWKACH PO 12 BITOW (BEZ NADMIARU)
+PODPROGRAM : (R) = ADD(X, Y)
+CALKOWITE : R, X, Y, XL, YL, XH, YH, S, H
+XL [ X◊7777
+YL [ Y◊7777
+XH [ X*(-12)◊7777
+YH [ Y*(-12)◊7777
+S = XL + YL
+H = MOD(XH + YH + DIV(S, 4096), 4096)
+S = MOD(S, 4096)
+R [ H*12 + S
+WROC

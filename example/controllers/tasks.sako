@@ -1,0 +1,35 @@
+K) ================================================================
+K) TASKCONTROLLER@INDEX
+K)   $REQUEST->USER()->TASKS()->ORDERBY('DONE')->GET()
+K) TYLKO MOJE, NIESKONCZONE NAJPIERW (SORTOWANIE STABILNE, DALEJ PO ID).
+K) SHOW (/API/TASKS/{ID}) ODDAJE DOMYSLNEMU IDX.
+K) ================================================================
+PODPROGRAM : ( )=TIX(M(), A, R)
+CALKOWITE : M(), A, R, L, N, U, OWNR, EQ, DONE, ASC
+BLOK (127) : L
+OWNR = 4
+EQ = 1
+DONE = 2
+ASC = 1
+GDY A > 0 : 9, INACZEJ 1
+1) CZYTAJ Z BEBNA OD 5 : U
+X = U
+( )=DBQ(M())
+( )=DBW(OWNR, EQ, X)
+( )=DBO(DONE, ASC)
+(*L, N) = DBG(0, 127)
+( )=HDR(200)
+( )=JLS(M(), *L, N)
+WROC
+9) ( )=IDX(M(), A, R)
+WROC
+K) ================================================================
+K) TASKCONTROLLER@STORE: USER_ID (GUARDED) Z TOKENU, RESZTA JAK STO
+K) ================================================================
+PODPROGRAM : ( )=TST(M(), A, R)
+CALKOWITE : M(), A, R, U, OFF
+CZYTAJ Z BEBNA OD 5 : U
+(OFF) = FOF(M(), 4)
+PISZ NA BEBEN OD R+OFF : U
+( )=STO(M(), A, R)
+WROC

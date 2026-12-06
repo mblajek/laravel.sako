@@ -1,0 +1,13 @@
+services:
+  laravel:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+    ports:
+      - "8000:80"
+    volumes:
+      - .:/var/www/laravel
+    environment:
+      # Apache uruchamia CGI jako właściciel plików z hosta (bęben, var/).
+      APP_UID: ${APP_UID:-1000}
+      APP_GID: ${APP_GID:-1000}

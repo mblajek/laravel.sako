@@ -1,0 +1,184 @@
+# Laravel SAKO
+
+REST API we frameworku inspirowanym Laravelem, napisanym w **SAKO** (System Automatycznego KOdowania, Polska 1959–1972, dialekt ZAM-41) i uruchamianym na interpreterze [sako.rs](https://github.com/mblajek/sako.rs). Baza danych leży na bębnie magnetycznym, a serwerem jest Apache przez CGI.
+
+*A Laravel-ish REST framework written in SAKO, a Polish programming language from 1959–1972, running on the sako.rs interpreter behind Apache CGI. The database is a magnetic drum.*
+
+```bash
+make up                  # Apache + sako w kontenerze, http://localhost:8000
+./sakosan migrate        # tabele na bębnie
+./sakosan route:list
+curl -X POST localhost:8000/api/tasks -d '{"title":"Port Laravela – ZAM-41","hours":2.5}'
+```
+
+```json
+{"data":{"id": 1,"title":"Port Laravela – ZAM-41","done": 0,"hours":2.5000}}
+```
+
+## Co działa
+
+- `GET /api/tasks`, `GET /api/tasks/{id}`, `POST`, `PATCH` (tylko przysłane pola), `PUT`, `DELETE`.
+- Route model binding: `/api/tasks/77` → `404 {"message":"No query results for model [tasks] 77."}`.
+- 404 i 405 z komunikatami jak w Laravelu, `400 Malformed JSON.`
+- Walidacja z opisu modelu (typ, długość, wymagane, min, max): `422 {"message":"The hours field must not be greater than 24.","errors":{"hours":[...]}}`.
+- Jedna linia na endpoint, z bramką uprawnień (`PUB`, `ATH`, `SLF`) → 401 `Unauthenticated.` / 403 `This action is unauthorized.`
+- Query builder `DBQ`/`DBW`/`DBO`/`DBG`.
+- Migracje frameworka: `users` i `sessions` (tabele 1 i 2), przed migracjami aplikacji.
+- Hasła: typ pola 4 to `'hashed'` + `$hidden`. Działają `Hash::make` i `Hash::check` w SAKO.
+- Logowanie jak Sanctum: `POST /api/login` daje token `id|sekret`, który potem idzie w `Authorization: Bearer …`. Do tego `GET /api/user`, `POST /api/logout` i zmiana hasła `PUT /api/password` z polami `old`, `new`, `repeat`.
+- `$fillable`: kolumna w opisie pola (0 guarded, czyli ignorowane; 1 fillable; 2 tylko przy tworzeniu, potem `The password field is prohibited.`).
+- Zadania należą do użytkownika: `user_id` ustawia kontroler z tokenu, a bramka `TOW` (policy) wpuszcza tylko właściciela.
+- Front (`example/resources/app.js`): logowanie i rejestracja, po zalogowaniu lista moich zadań.
+
+## Hash::make w SAKO
+
+SAKO-41-crypt to ARX (dodawanie, obrót, XOR) na słowach 24-bitowych, zbudowany z wyrażeń logicznych ZAM-41 (G 140–151): `A [ X◊Y` (AND), `X+Y` (OR), `-X` (NOT), `X*8` (obrót cykliczny). XOR to `R [ X◊(-Y) + (-X)◊Y`. Dodawanie mod 2²⁴ idzie połówkami po 12 bitów, bo arytmetyka całkowita ZAM-41 kończy się na ±8388607.
+
+Jak w bcrypcie, jest sól i koszt: 2^koszt przebiegów przez hasło i sól. Koszt 10 to około 0,2 s na żądanie. Sól to dwie liczby z `/dev/urandom` od operatora (`index.cgi`) wymieszane z licznikiem żądań. Na bębnie hasło zajmuje 7 słów: koszt, dwa słowa soli i 4 słowa skrótu (96 bitów). Nie jest to kryptografia z dowodem, za to jest z 1962 i ma sól.
+
+```bash
+curl -X POST localhost:8000/api/users -d '{"name":"Ada","email":"ada@zam41.pl","password":"bęben1962"}'
+# {"data":{"id": 1,"name":"Ada","email":"ada@zam41.pl"}}           (bez password)
+curl -X POST localhost:8000/api/login -d '{"email":"ada@zam41.pl","password":"bęben1962"}'
+# 201 {"data":{"id": 1,"user_id": 1},"token":"1|2853498-2954068"}
+# 422 {"message":"These credentials do not match our records.", ...}  przy złym haśle
+curl -X PUT localhost:8000/api/password -H 'Authorization: Bearer 1|2853498-2954068' \
+     -d '{"old":"bęben1962","new":"taśma1962","repeat":"taśma1962"}'
+# 200 {"message":"Password updated."}
+# 422 The password is incorrect. / The new field confirmation does not match.
+```
+
+Token to `<id sesji>|<sekret>`, a sekret to dwie liczby z kostki operatora. W tabeli `sessions` leży tylko hash sekretu (typ 4, koszt 1, jak SHA-256 w Sanctum). Operator przekazuje nagłówek `Authorization` drugim wierszem strumienia, a Apache ma `CGIPassAuth On`.
+- Pełny UTF-8 w napisach (do U+FFFF), mimo że KW6 zna tylko wielkie litery: SAKO dostaje bajty jako liczby i oddaje znaki jako liczby.
+- Brak tabeli: `500 SQLSTATE[HY000]: General error: 1 no such table: tasks`.
+- `sakosan migrate`, `migrate:fresh`, `route:list`; prosta strona z listą zadań w `public/index.html`.
+
+## Jak to działa
+
+```
+przeglądarka ─► Apache ─► public/.htaccess (/api/*) ─► public/index.cgi ─► ./application ─► bęben
+                                                       sh + od + awk        sako -z
+```
+
+**Operator** (`public/index.cgi`, tymczasowo sh + od + awk) zamienia `METODA URI\nTREŚĆ` na liczby dla `CZYTAJ : *B`, a w odpowiedzi tokeny `[ 322` na znaki UTF-8. Kiedyś zrobi to `mod_sed` w Apache.
+
+**Budowanie** (`make build`, prekompilator w wersji 0 to `cat`): program główny SAKO musi być ciągły, więc kernel jest sklejany z kawałków, a migracje i trasy aplikacji są fragmentami programu głównego. Wynik to `./application`, samodzielny plik z `sako -z` z wbudowanym `sako.ini`.
+
+```
+framework/kernel/1-head.sako   deklaracje, polecenie z 1. wiersza (HTTP, MIGRATE, ROUTE:LIST)
+<app>/database/migrations/*    ( )=SCH(TSK(), FRSH)
+framework/kernel/2-http.sako   parsowanie żądania, zapis na bęben
+<app>/api.sako                 ( )=APP(GET, TSK(), IDX()) ...
+framework/kernel/3-tail.sako   404 / 405
+framework/*.sako               podprogramy frameworka
+<app>/models, <app>/controllers
+KONIEC
+```
+
+**Model** to funkcja `TSK(K)`, której framework pyta o opis (przekazywana przez nazwę, `TSK()`):
+
+| K | znaczenie |
+|---|---|
+| 0, 1 | liczba pól, numer tabeli na bębnie |
+| 10, 11… | długość i litery (ASCII) nazwy w API |
+| 100(J+1) | typ pola J: 1 CALKOWITE, 2 ULAMKOWE, 3 TEKST, 4 HASŁO (hashed, hidden) |
+| +1, +2 | długość tekstu, drugi wymiar (dla hasła: koszt) |
+| +3 | wymagane (brak przy POST/PUT albo pusty tekst → 422) |
+| +4, +5 / +6, +7 | czy min, min / czy max, max (dla tekstu min to długość) |
+| +8 | fillable: 0 guarded (ignorowane), 1 tak, 2 tylko przy POST (inaczej 422 prohibited) |
+| +10, +11… | długość i litery nazwy pola |
+
+Dane opisu siedzą w `TABLICA`, gdzie wszystko od litery do `=` lub `:` jest komentarzem (G 73), więc schemat wygląda tak:
+
+```
+TABLICA (3, 20) : P
+TITLE: TYP=3 DL=32 W=0 REQ=1 MINF=0 MIN=0 MAXF=0 MAX=0
+       NAZWA=5 T=116 I=105 T=116 L=108 E=101 0 0 0 0 0 0 0
+HOURS: TYP=2 DL=0  W=0 REQ=0 MINF=1 MIN=0 MAXF=1 MAX=24
+       NAZWA=5 H=104 O=111 U=117 R=114 S=115 0 0 0 0 0 0 0
+```
+
+**Trasy** (`api.sako`): jedna linia na endpoint, `( )=APP(METODA, MODEL(), KONTROLER(), BRAMKA())`. Pierwsza pasująca wygrywa. `( )=` to wywołanie formuły operacyjnej z pustą listą wyników, czyli procedura bez wartości (`(A,B)=F(X)` zwraca dwie). Kolejność: trasa, route model binding (404), bramka (401/403), walidacja (400/422), kontroler.
+
+```
+CALKOWITE : TSK(), LGN(), LGO(), CUR(), PWD(), PUB(), ATH(), SLF(), TOW()
+( )=APP(POST,   LGN(), LOG(), PUB())     K) /api/login
+( )=APP(POST,   LGO(), OUT(), ATH())     K) /api/logout
+( )=APP(GET,    CUR(), WHO(), ATH())     K) /api/user
+( )=APP(PUT,    PWD(), PWC(), ATH())     K) /api/password
+( )=APP(POST,   USR(), STO(), PUB())     K) rejestracja; domyślne: IDX, STO, UPD, DST
+( )=APP(PATCH,  USR(), UPD(), SLF())     K) tylko własne konto
+( )=APP(GET,    TSK(), TIX(), TOW())     K) moje zadania (query builder)
+( )=APP(POST,   TSK(), TST(), ATH())     K) user_id z tokenu
+( )=APP(PATCH,  TSK(), UPD(), TOW())     K) TOW: policy z example/gates
+```
+
+**Bramka** to funkcja `G(A)` → 1 albo 0, gdzie `A` to adres obiektu z route model binding. Zalogowany użytkownik leży na bębnie pod adresem 5 (0 = gość). Własną bramkę pisze się tak samo jak `SLF` w `framework/gates.sako`.
+
+**Model bez tabeli** (`TABELA=0`, jak FormRequest) tylko parsuje i waliduje treść. Tak działają `LGN` (`/api/login`) i `PWD` (`/api/password`). Zapis do bazy to decyzja kontrolera, a nie modelu.
+
+**Query builder** (`framework/query.sako`), np. w `TIX`:
+
+```
+( )=DBQ(M())              K) Task::query()
+( )=DBW(3, 3, 24.)        K) ->where('hours', '<=', 24)   OP: 1 = 2 < 3 <= 4 > 5 >= 6 <>
+( )=DBO(2, 1)             K) ->orderBy('done')            1 rosnąco, 2 malejąco
+(*L, N) = DBG(0, 127)     K) ->offset(0)->limit(127)->get(): adresy obiektów na bębnie
+```
+
+Modelu nie da się zapisać jako liczby, więc `DBQ` zapisuje na bębnie numer tabeli i układ pól. Dalsze kroki potrzebują już tylko liczb. Tekst jest porównywany po pierwszych 3 znakach, a sortowanie jest stabilne.
+
+**Kontroler** dostaje `( )=C(MODEL(), A, R)`: `A` to adres na bębnie obiektu z `/{id}` (0 bez id), `R` to adres obiektu zbudowanego z treści żądania. Zmiennych globalnych w SAKO nie ma, więc wspólny jest tylko bęben.
+
+**Bęben** (64k słów, `database/beben.bin`):
+
+| adres | zawartość |
+|---|---|
+| 1 | licznik żądań |
+| 2, 3 | sól dla `Hash::make` z bieżącego żądania |
+| 5, 6 | zalogowany użytkownik i jego sesja (z tokenu), 0 = gość |
+| 10–14 | metoda, obsłużone, id, zasób pasuje (405), tryb |
+| 20–61 | nazwa zasobu z URI |
+| 80, 82 | początek i koniec treści |
+| 100–300 | ścieżka |
+| 400–455 | stan query buildera |
+| 512–575 | obiekt z żądania (słowo 1: maska przysłanych pól) |
+| 1024–5119 | bajty żądania |
+| 8192·T | tabela T (1 users, 2 sessions, 3+ aplikacja): slot 0 nagłówek (T, następne id), sloty 1–127 po 64 słowa |
+
+Obiekt: `[typ, maska, pole 0 (id), pole 1, …]`, CALKOWITE 1 słowo, ULAMKOWE 2, TEKST 1 + długość (kody Unicode).
+
+## Katalogi
+
+```
+framework/        kod frameworka (kernel, routing, schema, query, json, http, kontrolery, cgi),
+                  models/ (users, sessions) i database/migrations/
+example/          przykładowa aplikacja: api.sako, models, controllers, database/migrations, resources
+app/              Twoja aplikacja (osobne repozytorium, w .gitignore); bez niej buduje się example/
+public/           DocumentRoot: index.html, .htaccess, index.cgi, resources/ (kopia z aplikacji)
+database/         beben.bin
+docker/           Dockerfile (sako.rs z GitHuba + httpd:2.4), apache.conf, entrypoint
+sako.ini          konfiguracja maszyny, wbudowywana w ./application
+sakosan           artisan: make build + polecenie na wejście aplikacji
+```
+
+## Ograniczenia (na razie)
+
+- Nazwy podprogramów mają 3 znaczące znaki, zmiennych 4. Stąd `TSK`, `IDX`, `TUP`.
+- Tabela ma 127 wierszy, a usunięte id nie wracają. Treść żądania do 4096 bajtów.
+- Liczby ułamkowe w JSON mają 4 miejsca po kropce; brak wykładnika w parserze.
+- Napisy: `\uXXXX` w wejściu daje `?`, znaki spoza BMP też.
+- Jedno żądanie naraz: bęben jest blokowany na czas działania programu.
+
+## Dalej
+
+- Prekompilator: stałe w rozdziale i globalne, długie nazwy funkcji i zmiennych mapowane na krótkie.
+- Log na taśmie H (`-t H:2:var/log/laravel.xxx`) i `sakosan logs`.
+- Wygasanie tokenów; usunięcie użytkownika nie usuwa jego zadań ani sesji (te ostatnie po prostu przestają działać).
+- Stałe (`DBLE`, `ASC`, numery pól) z prekompilatora zamiast liczb w kontrolerach.
+- Zamiana `od`/`awk` na `mod_sed` w Apache.
+- `sakosan route:cache`: kompilator tras SAKO → SAKO.
+
+## Licencja
+
+MIT.

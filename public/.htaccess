@@ -1,0 +1,3 @@
+# Laravel SAKO: zapytania API idą do operatora ZAM-41, reszta to zwykłe pliki z public/.
+RewriteEngine On
+RewriteRule ^api(/|$) index.cgi [L]

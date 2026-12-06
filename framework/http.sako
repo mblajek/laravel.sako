@@ -1,0 +1,191 @@
+K) ================================================================
+K) HTTP: NAGLOWKI CGI I ODPOWIEDZI Z BLEDAMI (KOMUNIKATY JAK W LARAVELU)
+K) ================================================================
+K) HDR: STATUS I CONTENT-TYPE, PO NICH PUSTY WIERSZ
+PODPROGRAM : ( )=HDR(S)
+CALKOWITE : S
+TEKST
+Status:
+DRUKUJ (3) : S
+LINIA
+TEKST
+Content-Type: application/json
+LINIA 2
+WROC
+K) RER: BLAD O STATUSIE S, KOMUNIKAT K
+PODPROGRAM : ( )=RER(S, K)
+CALKOWITE : S, K, PL, MTH, PT
+BLOK (199) : PT
+( )=HDR(S)
+TEKST
+{"message":"
+SKOCZ WEDLUG K : 9, 1, 2, 3, 4, 5, 6, 7
+1) TEKST
+The route
+SPACJA 1
+CZYTAJ Z BEBNA OD 100 : PL, *PT
+( )=PTX(*PT, PL)
+SPACJA 1
+TEKST
+could not be found.
+SKOCZ DO 9
+2) TEKST
+The
+SPACJA 1
+CZYTAJ Z BEBNA OD 10 : MTH
+( )=PMT(MTH)
+SPACJA 1
+TEKST
+method is not supported for route
+SPACJA 1
+CZYTAJ Z BEBNA OD 100 : PL, *PT
+( )=PTX(*PT, PL)
+TEKST
+.
+SKOCZ DO 9
+3) TEKST
+Malformed JSON.
+SKOCZ DO 9
+4) TEKST
+Payload too large. The drum holds 4096 words per request.
+SKOCZ DO 9
+5) TEKST
+The table is full. 127 rows ought to be enough for anybody.
+SKOCZ DO 9
+6) TEKST
+Unauthenticated.
+SKOCZ DO 9
+7) TEKST
+This action is unauthorized.
+9) TEKST
+"}
+LINIA
+WROC
+K) RNF: 404 Z ROUTE MODEL BINDING
+PODPROGRAM : ( )=RNF(M(), ID)
+CALKOWITE : M(), ID
+( )=HDR(404)
+TEKST
+{"message":"No query results for model [
+( )=PNM(M())
+TEKST
+]
+DRUKUJ (1) : ID
+TEKST
+."}
+LINIA
+WROC
+K) RNT: TABELA NIE ISTNIEJE (NIE BYLO SAKOSAN MIGRATE)
+PODPROGRAM : ( )=RNT(M())
+CALKOWITE : M()
+( )=HDR(500)
+TEKST
+{"message":"SQLSTATE[HY000]: General error: 1 no such table:
+SPACJA 1
+( )=PNM(M())
+TEKST
+"}
+LINIA
+WROC
+K) RVE: 422 WALIDACJA. E: 4221 INTEGER, 4222 NUMBER, 4223 STRING, 4224 ZA DLUGI,
+K) 4225 WYMAGANE, 4226 MIN, 4227 MAX, 4228 PROHIBITED
+PODPROGRAM : ( )=RVE(M(), E, J)
+CALKOWITE : M(), E, J
+( )=HDR(422)
+TEKST
+{"message":"
+( )=VMS(M(), E, J)
+TEKST
+","errors":{"
+( )=PFN(M(), J)
+TEKST
+":["
+( )=VMS(M(), E, J)
+TEKST
+"]}}
+LINIA
+WROC
+PODPROGRAM : ( )=VMS(M(), E, J)
+CALKOWITE : M(), E, J, L, BS
+BS = 100◊(J+1)
+TEKST
+The
+SPACJA 1
+( )=PFN(M(), J)
+SPACJA 1
+TEKST
+field
+SPACJA 1
+SKOCZ WEDLUG E-4220 : 9, 1, 2, 3, 4, 5, 6, 7, 8
+1) TEKST
+must be an integer.
+WROC
+2) TEKST
+must be a number.
+WROC
+3) TEKST
+must be a string.
+WROC
+4) TEKST
+must not be greater than
+L = M(BS+1)
+DRUKUJ (1) : L
+SPACJA 1
+TEKST
+characters.
+WROC
+5) TEKST
+is required.
+WROC
+6) TEKST
+must be at least
+L = M(BS+5)
+DRUKUJ (1) : L
+GDY M(BS) > 2 : 61, INACZEJ 9
+61) SPACJA 1
+TEKST
+characters
+SKOCZ DO 9
+7) TEKST
+must not be greater than
+L = M(BS+7)
+DRUKUJ (1) : L
+SKOCZ DO 9
+8) TEKST
+is prohibited
+9) TEKST
+.
+WROC
+K) PNM, PFN, PMT: NAZWA MODELU W API, NAZWA POLA J, NAZWA METODY
+PODPROGRAM : ( )=PNM(M())
+CALKOWITE : M(), I
+*) ( )=PCH(M(11+I))
+POWTORZ : I=0(1)M(10)-1
+WROC
+PODPROGRAM : ( )=PFN(M(), J)
+CALKOWITE : M(), J, I, BS
+BS = 100◊(J+1)
+*) ( )=PCH(M(BS+11+I))
+POWTORZ : I=0(1)M(BS+10)-1
+WROC
+PODPROGRAM : ( )=PMT(K)
+CALKOWITE : K
+SKOCZ WEDLUG K : 9, 1, 2, 3, 4, 5
+1) TEKST
+GET
+WROC
+2) TEKST
+POST
+WROC
+3) TEKST
+PATCH
+WROC
+4) TEKST
+PUT
+WROC
+5) TEKST
+DELETE
+WROC
+9) TEKST
+?
+WROC

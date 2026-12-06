@@ -1,0 +1,20 @@
+K) ================================================================
+K) LOGINREQUEST (FRAMEWORK) -> POST /API/LOGIN. SAMA WALIDACJA, BEZ
+K) WLASNEJ TABELI (TABELA 0, FORMREQUEST).
+K) ================================================================
+PODPROGRAM : LGN(K)
+CALKOWITE : LGN, K, H, P, SCM()
+TABLICA (21) : H
+POLA=3 TABELA=0 POJEMNOSC=0 0 0 0 0 0 0
+NAZWA=5 L=108 O=111 G=103 I=105 N=110 0 0 0 0 0 0 0
+*
+TABLICA (2, 21) : P
+ID:       TYP=1 DL=0  W=0 REQ=0 MINF=0 MIN=0 MAXF=0 MAX=0 FILL=0
+          NAZWA=2 I=105 D=100 0 0 0 0 0 0 0 0 0 0
+EMAIL:    TYP=3 DL=32 W=0 REQ=1 MINF=0 MIN=0 MAXF=0 MAX=0 FILL=1
+          NAZWA=5 E=101 M=109 A=97 I=105 L=108 0 0 0 0 0 0 0
+PASSWORD: TYP=3 DL=64 W=0 REQ=1 MINF=0 MIN=0 MAXF=0 MAX=0 FILL=1
+          NAZWA=8 P=112 A=97 S=115 S=115 W=119 O=111 R=114 D=100 0 0 0 0
+*
+LGN() = SCM(*H, *P, K)
+WROC

@@ -1,0 +1,37 @@
+#!/usr/bin/env bash
+# Laravel SAKO: sakosan (artisan). Każde polecenie to `make build` i wysłanie
+# polecenia na wejście skompilowanej aplikacji, która sama je wykonuje.
+set -euo pipefail
+cd "$(dirname "$0")"
+
+if ! command -v "${SAKO:-sako}" >/dev/null 2>&1; then
+    # Na hoście nie ma interpretera: polecenie wykonuje kontener.
+    exec docker compose exec -T -u "$(id -u):$(id -g)" laravel ./sakosan "$@"
+fi
+
+export LC_ALL=C
+run() {
+    make -s build >/dev/null
+    printf '%s\n' "$1" | ./application | awk -v raw=1 -f framework/cgi/decode.awk
+}
+
+case "${1:-list}" in
+    migrate)        run MIGRATE ;;
+    migrate:fresh)  run MIGRATE:FRESH ;;
+    route:list)     run ROUTE:LIST ;;
+    build)          make -s build ;;
+    *)
+        cat <<'EOF'
+Laravel SAKO (ZAM-41)
+
+Usage:
+  sakosan <command>
+
+Available commands:
+  build          Skleja źródła i buduje ./application (sako -z)
+  migrate        Run the database migrations (na bębnie)
+  migrate:fresh  Drop all tables and re-run all migrations
+  route:list     List all registered routes
+EOF
+        ;;
+esac

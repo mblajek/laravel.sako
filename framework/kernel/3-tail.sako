@@ -1,0 +1,14 @@
+K) ================================================================
+K) LARAVEL SAKO -- KERNEL, CZESC 3: ZADNA TRASA NIE PASUJE -> 404 / 405
+K) ================================================================
+GDY MODE = 2 : 990, INACZEJ 500
+500) CZYTAJ Z BEBNA OD 11 : HAND
+GDY HAND = 1 : 999, INACZEJ 501
+501) CZYTAJ Z BEBNA OD 13 : Q
+GDY Q = 1 : 502, INACZEJ 503
+502) ( )=RER(405, 2)
+SKOCZ DO 999
+503) ( )=RER(404, 1)
+SKOCZ DO 999
+990) LINIA
+999) STOP NASTEPNY

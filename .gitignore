@@ -1,0 +1,6 @@
+/application
+/app
+/var
+/database/beben.bin
+/database/*.lock
+/public/resources

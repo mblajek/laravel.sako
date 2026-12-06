@@ -1,0 +1,17 @@
+# Laravel SAKO: Apache + interpreter sako.rs.
+FROM rust:1-trixie AS sako
+ARG SAKO_REPO=https://github.com/mblajek/sako.rs.git
+ARG SAKO_REF=master
+RUN git clone --depth 1 --branch "$SAKO_REF" "$SAKO_REPO" /src \
+ && cd /src && cargo build --release -p sako-cli
+
+FROM httpd:2.4
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends make \
+ && rm -rf /var/lib/apt/lists/*
+COPY --from=sako /src/target/release/sako /usr/local/bin/sako
+COPY docker/apache.conf /usr/local/apache2/conf/extra/laravel.conf
+RUN echo 'Include conf/extra/laravel.conf' >> /usr/local/apache2/conf/httpd.conf
+COPY docker/entrypoint.sh /usr/local/bin/laravel-entrypoint
+WORKDIR /var/www/laravel
+ENTRYPOINT ["laravel-entrypoint"]
