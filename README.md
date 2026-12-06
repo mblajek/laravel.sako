@@ -1,252 +1,261 @@
 # Laravel SAKO
 
-REST API we frameworku inspirowanym Laravelem, napisanym w **SAKO** (System Automatycznego KOdowania, Polska 1959–1972, dialekt ZAM-41) i uruchamianym na interpreterze [sako.rs](https://github.com/mblajek/sako.rs). Baza danych leży na bębnie magnetycznym, a serwerem jest Apache przez CGI.
+*[Polska wersja](README_pl.md)*
 
-*A Laravel-ish REST framework written in SAKO, a Polish programming language from 1959–1972, running on the sako.rs interpreter behind Apache CGI. The database is a magnetic drum.*
+A REST framework inspired by Laravel, written in **SAKO** (System Automatycznego KOdowania, Poland 1959–1972, ZAM-41 dialect) and running on the [sako.rs](https://github.com/mblajek/sako.rs) interpreter. The database lives on a magnetic drum, the log on magnetic tape, and the web server is Apache via CGI.
 
 ```bash
-make up                  # Apache + sako w kontenerze, http://localhost:8000
-./sakosan migrate        # tabele na bębnie
+make up                  # Apache + sako in a container, http://localhost:8000
+./sakosan migrate        # tables on the drum
 ./sakosan route:list
-curl -X POST localhost:8000/api/tasks -d '{"title":"Port Laravela – ZAM-41","hours":2.5}'
+curl -X POST localhost:8000/api/tasks -d '{"title":"Laravel port – ZAM-41","hours":2.5}'
 ```
 
 ```json
-{"data":{"id":1,"title":"Port Laravela – ZAM-41","done":0,"hours":2.5000}}
+{"data":{"id":1,"title":"Laravel port – ZAM-41","done":0,"hours":2.5000}}
 ```
 
-## Co działa
+## What works
 
-- `GET /api/tasks`, `GET /api/tasks/{id}`, `POST`, `PATCH` (tylko przysłane pola), `PUT`, `DELETE`.
-- Route model binding: `/api/tasks/77` → `404 {"message":"No query results for model [App\\Models\\Task] 77"}`. Gość dostaje 401 jeszcze przed szukaniem obiektu (middleware `auth` przed `SubstituteBindings`), więc nie da się sprawdzić, które id istnieją.
-- 404 i 405 z komunikatami jak w Laravelu, `400 Malformed JSON.`
-- Walidacja z opisu modelu (typ, długość, wymagane, min, max): `422 {"message":"The hours field must not be greater than 24.","errors":{"hours":[...]}}`.
-- Jedna linia na endpoint, z bramką uprawnień (`PUB`, `ATH`, `SLF`, w przykładzie `TOW`, `ISA`, `UPL`) → 401 `Unauthenticated.` / 403 `This action is unauthorized.`
-- Query builder `DBQ`/`DBW`/`DBO`/`DBG`, eager loading (`with('admin')` jednym przeglądem bębna na stronę) i `withCount('tasks')` z sortowaniem `?sort=-tasks_count`.
-- Klucze obce: drugi wymiar pola całkowitego to numer tabeli rodzica. `W=1` to `foreignId()->constrained()->restrictOnDelete()`, a `W=-1` to `cascadeOnDelete()`. Daje to regułę `exists` (`The selected user id is invalid.`). `DELETE` rodzica, na którego wskazuje klucz z restrict, kończy się błędem jak z SQLite: `500 SQLSTATE[23000]: Integrity constraint violation: 19 FOREIGN KEY constraint failed (…delete from "users" where "id" = 9)`. W przykładzie sesje mają cascade; zadania usuwa jawnie `UserController@destroy` (`$user->tasks()->delete()`), a admina restrict nie pozwala usunąć, dopóki ma rolę.
-- Migracje frameworka: `users` i `sessions` (tabele 1 i 2), przed migracjami aplikacji.
-- Hasła: typ pola 4 to `'hashed'` + `$hidden`. Działają `Hash::make` i `Hash::check` w SAKO.
-- Logowanie jak Sanctum: `POST /api/login` daje token `id|sekret`, który potem idzie w `Authorization: Bearer …`. Do tego `GET /api/user`, `POST /api/logout` i zmiana hasła `PUT /api/password` z polami `old`, `new`, `repeat`.
-- `$fillable`: kolumna w opisie pola (0 guarded, czyli ignorowane; 1 fillable; 2 tylko przy tworzeniu, potem `The password field is prohibited.`).
-- Zadania należą do użytkownika: `user_id` ustawia kontroler z tokenu, a bramka `TOW` (policy) wpuszcza tylko właściciela.
-- `created_at` / `updated_at` (typ pola 5): czas podaje operator (`date +%s`), a SAKO samo liczy z niego datę ISO `2026-12-06T18:01:01.000000Z` (algorytm dni → data).
-- Reguły `unique` (np. email, `The email has already been taken.`) i zakres liczb całkowitych (`must be between …`).
-- Zapytanie z adresu jak `spatie/laravel-query-builder` i `->paginate()`: `GET /api/users?filter[name]=ł&sort=-created_at&page=2&per_page=10` zwraca `{"data":[…],"links":{…},"meta":{"current_page":2,…,"total":40}}`. Filtr tekstu działa jak „zawiera”, bez wielkości liter, także dla polskich liter; kilka filtrów naraz to AND.
-- Nowa metoda HTTP `QUERY` (GET z treścią): `curl -X QUERY localhost:8000/api/users -d '{"filter":{"name":"ł"},"sort":"-tasks_count","page":1}'` robi to samo, co parametry w adresie (`filter[name]=ł&…` w treści też działa). Framework zamienia JSON na napis zapytania obok bajtów żądania, więc query builder czyta jedno i drugie tak samo. Front pobiera tak listę użytkowników.
-- Limit żądań na wybranych trasach: `( )=APT(GET, TSK(), TIX(), TOW(), 60)` to `->middleware('throttle:60,1')`, czyli 60 na minutę na zalogowanego użytkownika (gościa na adres IP), po auth, a przed route model binding. Nagłówki `X-RateLimit-Limit` / `X-RateLimit-Remaining`, potem `429 {"message":"Too Many Attempts."}` z `Retry-After`. `route:list` pokazuje `throttle:60,1`.
-- Logowanie jak w Breeze: 5 złych haseł na minutę na konto, na które ktoś się loguje, potem `422 Too many login attempts. Please try again in 59 seconds.` (także przy dobrym haśle); udane logowanie czyści licznik.
-- `GET /` to strona powitalna (widok w SAKO, z licznikiem żądań i zajętością bębna), a `GET /up` to health check jak w Laravelu 11.
-- `./sakosan down` / `up` (503 `Service Unavailable` dla wszystkich żądań) i `./sakosan about`.
-- Log na taśmie magnetycznej H: każde żądanie to blok TM, a `./sakosan pail [N]` wypisuje ostatnie N wpisów (domyślnie 20) w formacie `laravel.log` (`[2026-12-06 20:43:52] local.WARNING: GET /api/nope 404 {"user_id":8}`). Bez śledzenia na żywo: działający program trzyma blokadę taśmy i bębna.
-- `./sakosan migrate` jak w Laravelu: `INFO  Nothing to migrate.` albo tylko oczekujące migracje z `DONE`; `migrate:status` z kolumną `Batch / Status` (`[2] Ran`, `Pending`); `migrate:fresh` z `Dropping all tables`. Migracje dalej są fragmentami programu głównego, a `make build` (`framework/cgi/migrations.awk`) owija każde `( )=SCH(…)` w migrator `MIG` z podprogramem wypisującym nazwę.
-- `sakosan` to sam operator: buduje `./application` i podaje mu `CMD`, liczby losowe, czas i bajty polecenia. Wszystkie komendy (frameworka i aplikacji) zgłaszają się w SAKO przez `( )=CMD(SYGNATURA(), OBSŁUGA())`: dopasowanie nazwy i skrótu jak w artisanie (`abo` → `about`, `mak:mod` → `make:model`, `mi:` → `Did you mean one of these?`), `list` z przestrzeniami nazw, opisy i `Command "x" is not defined.` liczy program SAKO w kilku przebiegach. Operator robi tylko to, czego SAKO nie umie: zapisuje pliki (`#FILE`) i uruchamia `make test` (`#OPERATOR TEST`). Jest też `./sakosan inspire`.
-- `./sakosan make:model Post` i `make:migration create_posts_table`: SAKO pisze kod SAKO (model z polami `id`, `name`, `created_at`, `updated_at` i migrację z datą w nazwie), a `sakosan` zapisuje pliki.
-- Testy w SAKO: `make test` (albo `./sakosan test`) dokleja `framework/tests` i `<app>/tests` do `./application-dev` z wbudowanym `sako-dev.ini` (osobny bęben `database/beben-dev.bin` i taśma `var/log/laravel-dev.tape`, jak `.env.testing`) i wypisuje wynik jak Pest (`PASS`, `✓`, `Failed asserting that 3 is identical to 4.`, `Tests: 11 passed (36 assertions)`).
-- Front bez zależności (`example/resources/`, pod `/app`): logowanie i rejestracja, moje zadania ze statystykami, filtrami, edycją i opisem, zmiana hasła, ekran przerwy technicznej. Admin dostaje listę użytkowników (sortowanie po kolumnach, też po liczbie zadań, filtry w nagłówkach, strony) i ekran edycji użytkownika: profil, rola admina, nowe hasło bez starego (tylko admin) i usunięcie konta. Formularze nie mają walidacji przeglądarki: błędy 422 przychodzą z SAKO i pokazują się przy polach.
-- Relacje: `hasMany`, `hasOne`, `belongsTo` i eager loading do JSON (`GET /api/user` zwraca użytkownika z `"tasks":[...]`).
-- Wspólna pula wierszy na bębnie (896 × 64 słowa) dla wszystkich tabel. Długie obiekty dokładają wiersze-kontynuacje, kiedy się nie mieszczą: `description` ma 400 znaków. Usunięty obiekt zwalnia wiersze, a id dalej rośnie (autoincrement).
-- Komendy aplikacji (`routes/console.php`): `./sakosan app:report [id]`, `./sakosan app:admin <id> [--revoke]`.
-- Pełny UTF-8 w napisach (do U+FFFF), mimo że KW6 zna tylko wielkie litery: SAKO dostaje bajty jako liczby i oddaje znaki jako liczby.
-- Brak tabeli: `500 SQLSTATE[HY000]: General error: 1 no such table: tasks`.
+**HTTP and routing**
+- `GET /api/tasks`, `GET /api/tasks/{id}`, `POST`, `PATCH` (only the fields sent), `PUT`, `DELETE`.
+- One line per endpoint, with a gate (`PUB`, `ATH`, `SLF`; in the example also `TOW`, `ISA`, `UPL`) → 401 `Unauthenticated.` / 403 `This action is unauthorized.`
+- Route model binding: `/api/tasks/77` → `404 {"message":"No query results for model [App\\Models\\Task] 77"}`. A guest gets 401 before the lookup (`auth` runs before `SubstituteBindings`), so nobody can probe which ids exist.
+- 404 and 405 with Laravel's messages, `400 Malformed JSON.`
+- The new HTTP `QUERY` method (a GET with a body): `curl -X QUERY localhost:8000/api/users -d '{"filter":{"name":"ł"},"sort":"-tasks_count","page":1}'` does the same as URL parameters (`filter[name]=ł&…` in the body works too). The framework flattens the JSON into a query string next to the request bytes, so the query builder reads both the same way. The front end loads the user list this way.
+- Rate limiting on chosen routes: `( )=APT(GET, TSK(), TIX(), TOW(), 60)` is `->middleware('throttle:60,1')`, i.e. 60 per minute per signed-in user (per IP for guests), after auth and before route model binding. `X-RateLimit-Limit` / `X-RateLimit-Remaining` headers, then `429 {"message":"Too Many Attempts."}` with `Retry-After`. `route:list` shows `throttle:60,1`.
+- Login throttling as in Breeze: 5 wrong passwords per minute per target account, then `422 Too many login attempts. Please try again in 59 seconds.` (even with the right password); a successful login clears the counter. The limiter never evicts a running window, so the lockout cannot be wiped by guessing on other accounts.
+- `GET /` is a welcome page (a view rendered by SAKO, with the request counter and drum usage), `GET /up` is the Laravel 11 health check.
+- `./sakosan down` / `up` (503 `Service Unavailable` for every request) and `./sakosan about`.
 
-## Hash::make w SAKO
+**Models, validation, database**
+- Validation from the model description (type, length, required, min, max): `422 {"message":"The hours field must not be greater than 24.","errors":{"hours":[...]}}`.
+- `unique` (e.g. email, `The email has already been taken.`, case-insensitive like a `*_ci` collation) and the integer range (`must be between …`).
+- `$fillable`: a column in the field description (0 guarded, i.e. ignored; 1 fillable; 2 only on create, then `The password field is prohibited.`).
+- Foreign keys: the second dimension of an integer field is the parent table. `W=1` is `foreignId()->constrained()->restrictOnDelete()`, `W=-1` is `cascadeOnDelete()`. This also gives the `exists` rule (`The selected user id is invalid.`). Deleting a parent that a restrict key points to fails like SQLite: `500 SQLSTATE[23000]: Integrity constraint violation: 19 FOREIGN KEY constraint failed (…delete from "users" where "id" = 9)`. In the example, sessions cascade; `UserController@destroy` deletes the tasks explicitly (`$user->tasks()->delete()`) after checking that nothing else (such as the admin role) restricts the delete.
+- `created_at` / `updated_at` (field type 5): the operator supplies the time (`date +%s`) and SAKO computes the ISO date `2026-12-06T18:01:01.000000Z` itself (days → civil date).
+- Query builder `DBQ`/`DBW`/`DBO`/`DBG`, eager loading (`with('admin')` with one drum scan per page) and `withCount('tasks')` with `?sort=-tasks_count`.
+- Query string like `spatie/laravel-query-builder` plus `->paginate()`: `GET /api/users?filter[name]=ł&sort=-created_at&page=2&per_page=10` returns `{"data":[…],"links":{…},"meta":{"current_page":2,…,"total":40}}`. Text filters are case-insensitive "contains", Polish letters included; several filters combine with AND.
+- Relations: `hasMany`, `hasOne`, `belongsTo` and eager loading into JSON (`GET /api/user` returns the user with `"tasks":[...]`).
+- One row pool on the drum (896 × 64 words) shared by all tables. Long objects take continuation rows when they do not fit: `description` holds 400 characters. A deleted object frees its rows, and ids keep growing (autoincrement).
+- Framework migrations: `users` and `sessions` (tables 1 and 2), before the application's migrations.
+- A missing table: `500 SQLSTATE[HY000]: General error: 1 no such table: tasks`.
+- Full UTF-8 in strings (up to U+FFFF), although KW6 only has upper-case letters: SAKO receives bytes as numbers and returns characters as numbers.
 
-SAKO-41-crypt to ARX (dodawanie, obrót, XOR) na słowach 24-bitowych, zbudowany z wyrażeń logicznych ZAM-41 (G 140–151): `A [ X◊Y` (AND), `X+Y` (OR), `-X` (NOT), `X*8` (obrót cykliczny). XOR to `R [ X◊(-Y) + (-X)◊Y`. Dodawanie mod 2²⁴ idzie połówkami po 12 bitów, bo arytmetyka całkowita ZAM-41 kończy się na ±8388607.
+**Auth**
+- Passwords: field type 4 is `'hashed'` + `$hidden`. `Hash::make` and `Hash::check` work in SAKO.
+- Sanctum-like login: `POST /api/login` returns an `id|secret` token for `Authorization: Bearer …`. Plus `GET /api/user`, `POST /api/logout` and `PUT /api/password` with `old`, `new`, `repeat`.
+- Tasks belong to a user: the controller sets `user_id` from the token, and the `TOW` gate (a policy) lets only the owner in.
+- Nothing the client sent stays on the drum file: after every request the request bytes (with the token and the body), the parsed request object and the plaintext password for `Hash::make` are zeroed.
 
-Jak w bcrypcie, jest sól i koszt: 2^koszt przebiegów przez hasło i sól. Koszt 10 to około 0,2 s na żądanie. Sól to dwie liczby z `/dev/urandom` od operatora (`index.cgi`) wymieszane z licznikiem żądań. Na bębnie hasło zajmuje 7 słów: koszt, dwa słowa soli i 4 słowa skrótu (96 bitów). Nie jest to kryptografia z dowodem, za to jest z 1962 i ma sól.
+**Console (`sakosan`)**
+- `sakosan` is just the operator: it builds `./application` and feeds it `CMD`, two random numbers, the time and the command's bytes. Every command (framework and application) registers itself in SAKO with `( )=CMD(SIGNATURE(), HANDLER())`; matching names and artisan-style abbreviations (`abo` → `about`, `mak:mod` → `make:model`, `mi:` → `Did you mean one of these?`), `list` with namespaces, descriptions and `Command "x" is not defined.` are all computed by the SAKO program in several passes. The operator only does what SAKO cannot: it writes files (`#FILE`) and runs `make test` (`#OPERATOR TEST`).
+- `./sakosan migrate` like Laravel: `INFO  Nothing to migrate.` or only the pending migrations with `DONE`; `migrate:status` with a `Batch / Status` column (`[2] Ran`, `Pending`); `migrate:fresh` with `Dropping all tables`. Migrations are still fragments of the main program; `make build` (`framework/cgi/migrations.awk`) wraps each `( )=SCH(…)` in the `MIG` migrator with a generated subroutine that prints the migration's name.
+- The log is on magnetic tape H: every request is one tape block, rotated like the `daily` channel over a set of 10 reels with 100 entries each. `./sakosan pail [N]` prints the last N entries (20 by default) across reels in `laravel.log` format (`[2026-12-06 20:43:52] local.WARNING: GET /api/nope 404 {"user_id":8}`). No live follow: a running program holds the lock on the tape and the drum.
+- `./sakosan make:model Post` and `make:migration create_posts_table`: SAKO writes SAKO code (a model with `id`, `name`, `created_at`, `updated_at` and a migration with the date in its name), and `sakosan` saves the files. Names that are not a valid class name or table name are rejected.
+- Application commands (`routes/console.php`): `./sakosan app:report [id]`, `./sakosan app:admin <id> [--revoke]`. Also `./sakosan inspire`.
+- Tests in SAKO: `make test` (or `./sakosan test`) appends `framework/tests` and `<app>/tests` to `./application-dev`, which embeds `sako-dev.ini` (its own drum `database/beben-dev.bin` and tape `var/log/laravel-dev.tape`, like `.env.testing`), and prints the result like Pest (`PASS`, `✓`, `Failed asserting that 3 is identical to 4.`, `Tests: 13 passed (42 assertions)`).
+
+**Front end**
+- No dependencies (`example/resources/`, served at `/app`): sign-in and registration, my tasks with stats, filters, editing and descriptions, password change, maintenance screen. An admin gets the user list (sortable columns, also by task count, filters in the header, pages) and a user page laid out like Jetstream's profile: profile, admin role, a new password without the old one (admins only) and account deletion. Forms have no browser validation: 422 errors come from SAKO and show next to the fields.
+
+## Hash::make in SAKO
+
+SAKO-41-crypt is an ARX construction (add, rotate, XOR) on 24-bit words built from ZAM-41 logical expressions (G 140–151): `A [ X◊Y` (AND), `X+Y` (OR), `-X` (NOT), `X*8` (cyclic rotation). XOR is `R [ X◊(-Y) + (-X)◊Y`. Addition mod 2²⁴ goes in 12-bit halves, because ZAM-41 integer arithmetic stops at ±8388607.
+
+Like bcrypt, it has a salt and a cost: 2^cost passes over the password and the salt. Cost 10 takes about 0.2 s per request. The salt is two numbers from `/dev/urandom` supplied by the operator (`index.cgi`). On the drum a password takes 7 words: the cost, two salt words and a 4-word digest (96 bits). It is not provably secure cryptography, but it is from 1962 and it is salted.
 
 ```bash
 curl -X POST localhost:8000/api/users -d '{"name":"Ada","email":"ada@zam41.pl","password":"bęben1962"}'
-# {"data":{"id": 1,"name":"Ada","email":"ada@zam41.pl"}}           (bez password)
+# {"data":{"id":1,"name":"Ada","email":"ada@zam41.pl",...}}          (no password)
 curl -X POST localhost:8000/api/login -d '{"email":"ada@zam41.pl","password":"bęben1962"}'
-# 201 {"data":{"id": 1,"user_id": 1},"token":"1|2853498-2954068"}
-# 422 {"message":"These credentials do not match our records.", ...}  przy złym haśle
+# 201 {"data":{"id":1,"user_id":1},"token":"1|2853498-2954068"}
+# 422 {"message":"These credentials do not match our records.", ...}  with a wrong password
 curl -X PUT localhost:8000/api/password -H 'Authorization: Bearer 1|2853498-2954068' \
      -d '{"old":"bęben1962","new":"taśma1962","repeat":"taśma1962"}'
 # 200 {"message":"Password updated."}
 # 422 The password is incorrect. / The new field confirmation does not match.
 ```
 
-Token to `<id sesji>|<sekret>`, a sekret to dwie liczby z kostki operatora. W tabeli `sessions` leży tylko hash sekretu (typ 4, koszt 1, jak SHA-256 w Sanctum). Operator przekazuje nagłówek `Authorization` drugim wierszem strumienia, a Apache ma `CGIPassAuth On`.
+The token is `<session id>|<secret>`, and the secret is two numbers from the operator's dice. The `sessions` table stores only a hash of the secret (type 4, cost 1, like SHA-256 in Sanctum). The operator passes the `Authorization` header as the second line of the stream, and Apache has `CGIPassAuth On`.
 
-## Jak to działa
-
-```
-przeglądarka ─► Apache ─► public/.htaccess (/, /up, /api/*) ─► public/index.cgi ─► ./application ─► bęben, taśma H
-                                                                sh + od + awk        sako -z
-```
-
-**Operator** (`public/index.cgi`, tymczasowo sh + od + awk) zamienia `METODA URI\nAUTHORIZATION\nTREŚĆ` na liczby dla `CZYTAJ : *B`, a w odpowiedzi tokeny `[ 322` na znaki UTF-8. Dokłada dwie liczby losowe, czas (`date +%s`) i skrót adresu IP dla rate limitera. Kiedyś zrobi to `mod_sed` w Apache.
-
-**Budowanie** (`make build`): program główny SAKO musi być ciągły, więc kernel jest sklejany z kawałków, a migracje, trasy i komendy aplikacji są fragmentami programu głównego. Wynik to `./application`, samodzielny plik z `sako -z` z wbudowanym `sako.ini` (bęben `database/beben.bin`, taśma H `var/log/laravel.tape`). `make test` skleja to samo z testami w `./application-dev`.
+## How it works
 
 ```
-framework/kernel/1-head.sako   deklaracje, polecenie z 1. wiersza (HTTP, MIGRATE, ROUTE:LIST)
-<app>/database/migrations/*    ( )=SCH(TSK(), FRSH)
-framework/kernel/2-http.sako   parsowanie żądania, zapis na bęben
+browser ─► Apache ─► public/.htaccess (/, /up, /api/*) ─► public/index.cgi ─► ./application ─► drum, tape H
+                                                          sh + od + awk        sako -z
+```
+
+**The operator** (`public/index.cgi`, for now sh + od + awk) turns `METHOD URI\nAUTHORIZATION\nBODY` into numbers for `CZYTAJ : *B`, and the `[ 322` tokens of the response into UTF-8 characters. It adds two random numbers, the time (`date +%s`) and a hash of the client's IP address for the rate limiter. One day `mod_sed` in Apache will do this.
+
+**Building** (`make build`): the SAKO main program must be contiguous, so the kernel is glued together from pieces, and the application's migrations, routes and commands are fragments of the main program. The result is `./application`, a standalone file from `sako -z` with `sako.ini` embedded (drum `database/beben.bin`, tape H `var/log/laravel.N.tape`). `make test` glues the same plus the tests into `./application-dev`.
+
+```
+framework/kernel/1-head.sako   declarations, the operator's command from line 1 (HTTP, CMD, TEST), migrate
+<app>/database/migrations/*    ( )=SCH(TSK(), FRSH)   (wrapped by the MIG migrator at build time)
+framework/kernel/2-http.sako   request parsing, writing it to the drum
 <app>/api.sako                 ( )=APP(GET, TSK(), IDX()) ...
-framework/kernel/3-tail.sako   404 / 405, konsola: komendy frameworka bez przestrzeni nazw
-<app>/console.sako             ( )=CMD(ADC(), ADH()) ...  (przestrzeń app:)
-framework/kernel/4-end.sako    make:*, migrate:*, route:list, wybór komendy, akcje jądra, log, STOP
-framework/kernel/5-no-tests    (make test: wygenerowany przebieg testów)
-framework/*.sako               podprogramy frameworka
+framework/kernel/3-tail.sako   404 / 405, console: framework commands without a namespace
+<app>/console.sako             ( )=CMD(ADC(), ADH()) ...  (app: namespace)
+framework/kernel/4-end.sako    make:*, migrate:*, route:list, choosing the command, kernel actions, log, STOP
+framework/kernel/5-no-tests    (make test: the generated test run)
+framework/*.sako               framework subroutines
 <app>/models, <app>/controllers
 KONIEC
 ```
 
-**Model** to funkcja `TSK(K)`, której framework pyta o opis (przekazywana przez nazwę, `TSK()`):
+**A model** is a function `TSK(K)` that the framework asks for its description (passed by name, `TSK()`):
 
-| K | znaczenie |
+| K | meaning |
 |---|---|
-| 0, 1 | liczba pól, numer tabeli na bębnie |
-| 10, 11… | długość i litery (ASCII) nazwy w API |
-| 100(J+1) | typ pola J: 1 CALKOWITE, 2 ULAMKOWE, 3 TEKST, 4 HASŁO (hashed, hidden) |
-| +1, +2 | długość tekstu, drugi wymiar (hasło: koszt; czas: 1 przy tworzeniu, 2 też przy zmianie; liczba całkowita: tabela rodzica, czyli klucz obcy) |
-| +3 | reguły: 1 wymagane (brak przy POST/PUT albo pusty tekst → 422), 2 unique, 3 oba |
-| +4, +5 / +6, +7 | czy min, min / czy max, max (dla tekstu min to długość) |
-| +8 | fillable: 0 guarded (ignorowane), 1 tak, 2 tylko przy POST (inaczej 422 prohibited) |
-| +10, +11… | długość i litery nazwy pola |
+| 0, 1 | number of fields, table number on the drum |
+| 10, 11… | length and letters (ASCII) of the API name |
+| 100(J+1) | type of field J: 1 CALKOWITE (integer), 2 ULAMKOWE (float), 3 TEKST (text), 4 password (hashed, hidden), 5 timestamp |
+| +1, +2 | text length, second dimension (password: cost; timestamp: 1 on create, 2 also on update; integer: parent table, i.e. a foreign key, negative for cascade) |
+| +3 | rules: 1 required (missing on POST/PUT or empty text → 422), 2 unique, 3 both |
+| +4, +5 / +6, +7 | has min, min / has max, max (for text, min is the length) |
+| +8 | fillable: 0 guarded (ignored), 1 yes, 2 only on POST (otherwise 422 prohibited) |
+| +10, +11… | length and letters of the field name |
 
-Dane opisu siedzą w `TABLICA`, gdzie wszystko od litery do `=` lub `:` jest komentarzem (G 73), więc schemat wygląda tak:
+The description lives in a `TABLICA`, where everything from a letter up to `=` or `:` is a comment (G 73), so a schema looks like this:
 
 ```
-TABLICA (3, 20) : P
-TITLE: TYP=3 DL=32 W=0 REQ=1 MINF=0 MIN=0 MAXF=0 MAX=0
+TABLICA (3, 21) : P
+TITLE: TYP=3 DL=32 W=0 REQ=1 MINF=0 MIN=0 MAXF=0 MAX=0 FILL=1
        NAZWA=5 T=116 I=105 T=116 L=108 E=101 0 0 0 0 0 0 0
-HOURS: TYP=2 DL=0  W=0 REQ=0 MINF=1 MIN=0 MAXF=1 MAX=24
+HOURS: TYP=2 DL=0  W=0 REQ=0 MINF=1 MIN=0 MAXF=1 MAX=24 FILL=1
        NAZWA=5 H=104 O=111 U=117 R=114 S=115 0 0 0 0 0 0 0
 ```
 
-**Trasy** (`api.sako`): jedna linia na endpoint, `( )=APP(METODA, MODEL(), KONTROLER(), BRAMKA())`. Pierwsza pasująca wygrywa. `( )=` to wywołanie formuły operacyjnej z pustą listą wyników, czyli procedura bez wartości (`(A,B)=F(X)` zwraca dwie). Kolejność jak w Laravelu: trasa, gość bez dostępu (401), `throttle` na trasach `APT` (429), route model binding (404), bramka (401/403), walidacja (400/422), kontroler.
+**Routes** (`api.sako`): one line per endpoint, `( )=APP(METHOD, MODEL(), CONTROLLER(), GATE())`. The first match wins. `( )=` calls an operational formula with an empty result list, i.e. a procedure without a value (`(A,B)=F(X)` returns two). The order is Laravel's: route, guest without access (401), `throttle` on `APT` routes (429), route model binding (404), gate (401/403), validation (400/422), controller.
 
 ```
 CALKOWITE : TSK(), LGN(), LGO(), CUR(), PWD(), PUB(), ATH(), SLF(), TOW()
 ( )=APP(POST,   LGN(), LOG(), PUB())     K) /api/login
 ( )=APP(POST,   LGO(), OUT(), ATH())     K) /api/logout
-( )=APP(GET,    CUR(), WHO(), ATH())     K) /api/user
+( )=APT(GET,    CUR(), UWT(), ATH(), 60) K) /api/user, throttle:60,1
 ( )=APP(PUT,    PWD(), PWC(), ATH())     K) /api/password
-( )=APP(POST,   USR(), STO(), PUB())     K) rejestracja; domyślne: IDX, STO, UPD, DST
-( )=APP(PATCH,  USR(), UUP(), UPL())     K) swoje konto albo admin (UserPolicy)
-( )=APP(GET,    TSK(), TIX(), TOW())     K) moje zadania (query builder)
-( )=APP(POST,   TSK(), TST(), ATH())     K) user_id z tokenu
-( )=APP(PATCH,  TSK(), UPD(), TOW())     K) TOW: policy z example/gates
+( )=APP(POST,   USR(), STO(), PUB())     K) registration; built-ins: IDX, STO, UPD, DST
+( )=APP(PATCH,  USR(), UUP(), UPL())     K) your own account or an admin (UserPolicy)
+( )=APT(GET,    TSK(), TIX(), TOW(), 60) K) my tasks (query builder)
+( )=APT(POST,   TSK(), TST(), ATH(), 60) K) user_id from the token
 ```
 
-**Bramka** to funkcja `G(A)` → 1 albo 0, gdzie `A` to adres obiektu z route model binding. Zalogowany użytkownik leży na bębnie pod adresem 5 (0 = gość). Własną bramkę pisze się tak samo jak `SLF` w `framework/gates.sako`.
+**A gate** is a function `G(A)` → 1 or 0, where `A` is the drum address of the object from route model binding. The signed-in user is at drum address 5 (0 = guest). You write your own gate the same way as `SLF` in `framework/gates.sako`.
 
-**Model bez tabeli** (`TABELA=0`, jak FormRequest) tylko parsuje i waliduje treść. Tak działają `LGN` (`/api/login`) i `PWD` (`/api/password`). Zapis do bazy to decyzja kontrolera, a nie modelu.
+**A model without a table** (`TABELA=0`, like a FormRequest) only parses and validates the body. `LGN` (`/api/login`) and `PWD` (`/api/password`) work this way. Writing to the database is the controller's decision, not the model's.
 
-**Query builder** (`framework/query.sako`), np. w `TIX`:
+**Query builder** (`framework/query.sako`), e.g. in `TIX`:
 
 ```
 ( )=DBQ(M())              K) Task::query()
 ( )=DBW(3, 3, 24.)        K) ->where('hours', '<=', 24)   OP: 1 = 2 < 3 <= 4 > 5 >= 6 <>
-( )=DBO(2, 1)             K) ->orderBy('done')            1 rosnąco, 2 malejąco
-(*L, N) = DBG(0, 127)     K) ->offset(0)->limit(127)->get(): adresy obiektów na bębnie
+( )=DBO(2, 1)             K) ->orderBy('done')            1 ascending, 2 descending
+(*L, N) = DBG(0, 127)     K) ->offset(0)->limit(127)->get(): drum addresses of the objects
 ```
 
-Modelu nie da się zapisać jako liczby, więc `DBQ` zapisuje na bębnie numer tabeli i układ pól. Dalsze kroki potrzebują już tylko liczb. Tekst jest porównywany po pierwszych 3 znakach, a sortowanie jest stabilne.
+A model cannot be stored as numbers, so `DBQ` writes the table number and the field layout to the drum. The next steps only need numbers. Text is compared by its first 3 characters, and sorting is stable.
 
-**Relacje** to, jak w Laravelu, zwykłe zapytania (`framework/query.sako`):
+**Relations** are, as in Laravel, plain queries (`framework/query.sako`):
 
 ```
-(*L, N) = HMN(TSK(), 4, ID)        K) $user->tasks: tasks.user_id (pole 4) = id
-(A) = HON(TSK(), 4, ID)            K) hasOne: pierwszy albo 0
-(B) = BLT(TSK(), A, 4, USR())      K) $task->user: adres użytkownika albo 0
+(*L, N) = HMN(TSK(), 4, ID)        K) $user->tasks: tasks.user_id (field 4) = id
+(A) = HON(TSK(), 4, ID)            K) hasOne: the first one or 0
+(B) = BLT(TSK(), A, 4, USR())      K) $task->user: the user's address or 0
 ( )=JHM(USR(), BA, TSK(), 4)       K) {"id":1,...,"tasks":[...]}  (load('tasks'))
 ```
 
-**Komendy aplikacji** (`example/console.sako`, odpowiednik `routes/console.php`): `( )=CMD(SYGNATURA(), OBSŁUGA())`. Sygnatura to model bez tabeli, którego nazwa jest nazwą komendy (`app:report`), a `ARG(K)` daje K-ty argument jako liczbę. `sakosan` przekazuje komendę aplikacji tak samo jak treść żądania HTTP:
+**Application commands** (`example/console.sako`, the counterpart of `routes/console.php`): `( )=CMD(SIGNATURE(), HANDLER())`. The signature is a model without a table whose name is the command's name (`app:report`); `ARG(K)` returns the K-th argument as a number. `( )=H(1)` prints the description, `( )=H(0)` runs the command.
 
 ```
 $ ./sakosan app:report
-    1  Ada (ada@zam41.pl):   2 zadań, zrobione   1, godzin  +5.00
-    2  Jan (jan@zam41.pl):   0 zadań, zrobione   0, godzin  +0.00
+    1  Ada <ada@zam41.pl>:   2 zadań, zrobione   1, godzin  +5.00
+    2  Jan <jan@zam41.pl>:   0 zadań, zrobione   0, godzin  +0.00
 $ ./sakosan app:admin 1
   INFO  Ada <ada@zam41.pl> is now an admin.
-$ ./sakosan app:nic
-  ERROR  Command "app:nic" is not defined.
+$ ./sakosan app:nope
+  ERROR  Command "app:nope" is not defined.
 ```
 
-Bycie adminem to sprawa aplikacji, nie frameworka: przykład ma tabelę `admins`, bramkę `ISA` (`GET /api/users` tylko dla admina) i flagę `"admin"` w `GET /api/user`.
+Being an admin is the application's business, not the framework's: the example has an `admins` table, the `ISA` gate (`GET /api/users` for admins only) and the `"admin"` flag in `GET /api/user`.
 
-**Kontroler** dostaje `( )=C(MODEL(), A, R)`: `A` to adres na bębnie obiektu z `/{id}` (0 bez id), `R` to adres obiektu zbudowanego z treści żądania. Zmiennych globalnych w SAKO nie ma, więc wspólny jest tylko bęben.
+**A controller** gets `( )=C(MODEL(), A, R)`: `A` is the drum address of the object from `/{id}` (0 without an id), `R` is the address of the object built from the request body. SAKO has no global variables, so the drum is the only shared state.
 
-**Bęben** (64k słów, `database/beben.bin`):
+**The drum** (64k words, `database/beben.bin`):
 
-| adres | zawartość |
+| address | contents |
 |---|---|
-| 1 | licznik żądań |
-| 2, 3 | sól i sekret tokenu z bieżącego żądania (2 × 22 bity z `/dev/urandom`) |
-| 4 | zabrakło wierszy przy zapisie (507) |
-| 9 | przerwa techniczna (`sakosan down`) |
-| 15–19 | limit żądań (zostało, limit, `Retry-After`), status odpowiedzi do logu, czy metoda QUERY |
-| 84, 86 | `?zapytanie`: początek i koniec w bajtach żądania |
-| 88, 90 | czas od operatora (sekundy od 1970, liczba ułamkowa), skrót adresu IP klienta |
-| 92–97 | konsola: licznik zgłoszeń komend, dokładna, ile skrótów, ostatni skrót, wybrana, akcja jądra |
-| 318–340 | migrator: tryb, liczba oczekujących, ostatni batch, 320+T batch tabeli T |
-| 5120 | jawne hasło do `Hash::make` po walidacji |
-| 5, 6 | zalogowany użytkownik i jego sesja (z tokenu), 0 = gość |
-| 10–14 | metoda, obsłużone, id, zasób pasuje (405), tryb |
-| 20–61 | nazwa zasobu z URI |
-| 80, 82 | początek i koniec treści |
-| 100–300 | ścieżka |
-| 5632–5951 | stan query buildera: tabela, warunki (do 8), układ pól (do 40), teksty do filtrów (do 4) |
-| 5952–6079 | rate limiter: 32 klucze (użytkownik, IP gościa, 5000000+id dla prób logowania), licznik, początek okna |
-| 6144–7039, 7040–7935 | eager loading: `hasOne` i `withCount` dla każdego wiersza puli |
-| 7936–8103 | klucze obce tabel (odświeżane przy każdym `migrate`) |
-| 8104–8191 | liczniki testów (tylko `./application-dev`) |
-| 512–575 | obiekt z żądania (słowo 1: maska przysłanych pól) |
-| 1024–5119 | bajty żądania |
-| 7, 8 | zawsze 0 (odczyt pola z wiersza, którego jeszcze nie ma) |
-| 340+T, 360+T | tabela T istnieje, następne id tabeli T (1 users, 2 sessions, 3+ aplikacja) |
-| 8192–65535 | pula 896 wierszy po 64 słowa, wspólna dla wszystkich tabel |
+| 1 | request counter |
+| 2, 3 | salt and token secret for the current request (2 × 22 bits from `/dev/urandom`) |
+| 4 | ran out of rows while writing (507) |
+| 5, 6 | the signed-in user and their session (from the token), 0 = guest |
+| 7, 8 | always 0 (reading a field from a row that does not exist yet) |
+| 9 | maintenance mode (`sakosan down`) |
+| 10–14 | method, handled, id, resource matched (405), mode |
+| 15–19 | rate limit (remaining, limit, `Retry-After`), response status for the log, QUERY method flag |
+| 20–61 | resource name from the URI |
+| 80, 82 | start and end of the body |
+| 84, 86 | query string: start and end in the request bytes |
+| 88, 90 | time from the operator (seconds since 1970, a float), hash of the client's IP address |
+| 92–98 | console: command counter, exact match, number of abbreviation matches, last match, chosen one, kernel action; current log reel |
+| 100–300 | path |
+| 318–340 | migrator: mode, pending count, last batch, 320+T batch of table T |
+| 340+T, 360+T | table T exists, next id of table T (1 users, 2 sessions, 3+ application) |
+| 512–1023 | request object (word 1: mask of the fields sent); zeroed after the request |
+| 1024–5119 | request bytes; zeroed after the request |
+| 5120 | plaintext password for `Hash::make` after validation; zeroed after the request |
+| 5632–5951 | query builder state: table, conditions (up to 8), field layout (up to 40), filter texts (up to 4) |
+| 5952–6079 | rate limiter: 32 keys (user, guest IP, 5000000+id for login attempts), counter, window start |
+| 6080–6143 | console: current namespace while listing |
+| 6144–7039, 7040–7935 | eager loading: `hasOne` and `withCount` per pool row |
+| 7936–8103 | foreign keys of the tables (refreshed on every `migrate`) |
+| 8104–8191 | test counters (`./application-dev` only) |
+| 8192–65535 | pool of 896 rows × 64 words shared by all tables |
 
-Obiekt logicznie: `[tabela, maska, pole 0 (id), pole 1, …]`, CALKOWITE 1 słowo, ULAMKOWE 2, TEKST 1 + długość (kody Unicode), HASŁO 7.
+An object, logically: `[table, mask, field 0 (id), field 1, …]`; CALKOWITE takes 1 word, ULAMKOWE 2, TEKST 1 + length (Unicode code points), a password 7.
 
-Wiersz puli: słowo 0 to `T` (głowa obiektu tabeli T), `-T` (kontynuacja) albo 0 (wolny), słowo 63 to adres następnego wiersza. Głowa niesie słowa logiczne 0–62, a każda kontynuacja kolejne 62. `LAD(A, OFF)` zamienia przesunięcie logiczne na adres po łańcuchu. `LAW` robi to samo przy zapisie i dokłada pierwszy wolny wiersz, gdy łańcuch się kończy. `ORD`/`OWR` czytają i piszą dłuższe pola. Liczby i hasła nie przecinają granicy wiersza (`FOF` je wyrównuje), tekst tak. Krótkie zadanie zajmuje 1 wiersz, a 350 znaków opisu 7.
-
-```
-wiersze (nr, typ, następny): (0, 1, 1) (1, -1, -)        Ada: hasło spadło do kontynuacji
-                             (3, 3, -)                    zadanie bez opisu
-                             (4, 3, 5) (5, -3, 6) … (10, -3, -)   opis 350 znaków
-```
-
-## Katalogi
+A pool row: word 0 is `T` (head of an object of table T), `-T` (continuation) or 0 (free); word 63 is the address of the next row. The head carries logical words 0–62, each continuation the next 62. `LAD(A, OFF)` turns a logical offset into an address along the chain. `LAW` does the same for writing and appends the first free row when the chain ends. `ORD`/`OWR` read and write longer fields. Numbers and passwords never cross a row boundary (`FOF` aligns them), text does. A short task takes 1 row, a 350-character description takes 7.
 
 ```
-framework/        kod frameworka (kernel, routing, schema, query, json, http, kontrolery, widoki, log,
-                  make, testing, cgi), models/ (users, sessions, sygnatury komend),
-                  database/migrations/ i tests/
-example/          przykładowa aplikacja: api.sako, console.sako, models, controllers, gates, commands,
+rows (no, type, next): (0, 1, 1) (1, -1, -)        Ada: the password moved to a continuation
+                       (3, 3, -)                    a task without a description
+                       (4, 3, 5) (5, -3, 6) … (10, -3, -)   a 350-character description
+```
+
+## Directories
+
+```
+framework/        the framework (kernel, routing, schema, query, json, http, controllers, views, log,
+                  make, testing, cgi), models/ (users, sessions, command signatures),
+                  database/migrations/ and tests/
+example/          the example application: api.sako, console.sako, models, controllers, gates, commands,
                   database/migrations, tests, resources
-app/              Twoja aplikacja (osobne repozytorium, w .gitignore); bez niej buduje się example/
-public/           DocumentRoot: .htaccess, index.cgi, resources/ (kopia z aplikacji, SPA pod /app)
-database/         beben.bin
-docker/           Dockerfile (sako.rs z GitHuba + httpd:2.4), apache.conf, entrypoint
-sako.ini          konfiguracja maszyny, wbudowywana w ./application
-sako-dev.ini      maszyna dev/testowa (osobny bęben i taśma), wbudowywana w ./application-dev
-sakosan           artisan: operator (make build, bajty polecenia na wejście, pliki, make test)
+app/              your application (a separate repository, in .gitignore); without it example/ is built
+public/           DocumentRoot: .htaccess, index.cgi, resources/ (copied from the app, SPA at /app)
+database/         beben.bin, beben-dev.bin
+docker/           Dockerfile (sako.rs from GitHub + httpd:2.4), apache.conf, entrypoint
+sako.ini          the machine configuration, embedded in ./application
+sako-dev.ini      the dev/test machine (its own drum and tape), embedded in ./application-dev
+sakosan           artisan: the operator (make build, command bytes on the input, files, make test)
 ```
 
-## Ograniczenia (na razie)
+## Limitations (for now)
 
-- Nazwy podprogramów mają 3 znaczące znaki, zmiennych 4. Stąd `TSK`, `IDX`, `TUP`.
-- Cała baza to 896 wierszy. `find` i zapytania przeglądają całą pulę, a wynik zapytania to najwyżej 127 obiektów. Obiekt ma najwyżej 512 słów logicznie (tyle mieści obiekt z żądania), a treść żądania 4096 bajtów. Skrócony tekst nie oddaje zbędnych już kontynuacji, dopóki obiekt nie zostanie usunięty.
-- Zapytanie: do 8 warunków, do 4 filtrów tekstowych po 39 znaków, model do 40 pól (opis tabeli ma 12 znaków nazwy). Kaskada usuwa jeden poziom.
-- `make:migration` odwołuje się do modelu o nazwie z 3 pierwszych liter (`create_posts_table` → `POS`), bo schemat tabeli opisuje model. Migracja bez modelu nie zbuduje się.
-- Log na taśmie: po 1000 wpisach zbiór zaczyna się od nowa; koniec zbioru trzeba znaleźć przewijaniem, bo `POSUN` za koniec taśmy to błąd.
-- Liczby ułamkowe w JSON mają 4 miejsca po kropce; brak wykładnika w parserze.
-- Napisy: `\uXXXX` w wejściu daje `?`, znaki spoza BMP też.
-- Jedno żądanie naraz: bęben jest blokowany na czas działania programu.
+- Subroutine names have 3 significant characters, variables 4. Hence `TSK`, `IDX`, `TUP`.
+- The whole database is 896 rows. `find` and queries scan the whole pool, and a query returns at most 127 objects. An object has at most 512 logical words (that is what the request object holds), a request body 4096 bytes. Shortened text does not return its now unused continuation rows until the object is deleted.
+- Queries: up to 8 conditions, up to 4 text filters of 39 characters, models up to 40 fields (a model description holds a 12-character name). Cascades go one level deep.
+- `make:migration` refers to a model named by the first 3 letters (`create_posts_table` → `POS`), because the model describes the table. A migration without its model does not build.
+- The log keeps 10 reels × 100 entries; the end of the set is found by winding the reel, because `POSUN` past the end of the tape is an error.
+- Floats in JSON have 4 decimal places; the parser has no exponent.
+- Strings: `\uXXXX` in the input becomes `?`, and so do characters outside the BMP.
+- One request at a time: the drum is locked while the program runs.
 
-## Dalej
+## Next
 
-- Wygasanie tokenów.
-- Rotacja logu na kilku szpulach taśmy (`-t H:N:…`, `ZMIEN`), jak kanał `daily`.
-- Zamiana `od`/`awk` na `mod_sed` w Apache.
-- `sakosan route:cache`: kompilator tras SAKO → SAKO.
+- Token expiry.
+- Replacing `od`/`awk` with `mod_sed` in Apache.
+- `sakosan route:cache`: a SAKO → SAKO route compiler.
 
-## Licencja
+## License
 
 MIT.
