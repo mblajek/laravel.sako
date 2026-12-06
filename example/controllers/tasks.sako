@@ -5,18 +5,20 @@ K) TYLKO MOJE, NIESKONCZONE NAJPIERW (SORTOWANIE STABILNE, DALEJ PO ID).
 K) SHOW (/API/TASKS/{ID}) ODDAJE DOMYSLNEMU IDX.
 K) ================================================================
 PODPROGRAM : ( )=TIX(M(), A, R)
-CALKOWITE : M(), A, R, L, N, U, OWNR, EQ, DONE, ASC
-BLOK (127) : L
-OWNR = 4
+CALKOWITE : BUSR, MTUI, EQ, MTDN, ASC
+BUSR = 5
+MTUI = 4
 EQ = 1
-DONE = 2
+MTDN = 2
 ASC = 1
+CALKOWITE : M(), A, R, L, N, U
+BLOK (127) : L
 GDY A > 0 : 9, INACZEJ 1
-1) CZYTAJ Z BEBNA OD 5 : U
+1) CZYTAJ Z BEBNA OD BUSR : U
 X = U
 ( )=DBQ(M())
-( )=DBW(OWNR, EQ, X)
-( )=DBO(DONE, ASC)
+( )=DBW(MTUI, EQ, X)
+( )=DBO(MTDN, ASC)
 (*L, N) = DBG(0, 127)
 ( )=HDR(200)
 ( )=JLS(M(), *L, N)
@@ -27,9 +29,12 @@ K) ================================================================
 K) TASKCONTROLLER@STORE: USER_ID (GUARDED) Z TOKENU, RESZTA JAK STO
 K) ================================================================
 PODPROGRAM : ( )=TST(M(), A, R)
+CALKOWITE : BUSR, MTUI
+BUSR = 5
+MTUI = 4
 CALKOWITE : M(), A, R, U, OFF
-CZYTAJ Z BEBNA OD 5 : U
-(OFF) = FOF(M(), 4)
+CZYTAJ Z BEBNA OD BUSR : U
+(OFF) = FOF(M(), MTUI)
 PISZ NA BEBEN OD R+OFF : U
 ( )=STO(M(), A, R)
 WROC

@@ -4,11 +4,15 @@ K)   $REQUEST->USER()->LOAD('TASKS') + 'ADMIN' => $USER->ISADMIN()
 K) RELACJA HASMANY: TASKS.USER_ID (POLE 4) = USERS.ID
 K) ================================================================
 PODPROGRAM : ( )=UWT(M(), A, R)
+CALKOWITE : BUSR, MAUI, MTUI
+BUSR = 5
+MAUI = 1
+MTUI = 4
 CALKOWITE : M(), A, R, U, BA, USR(), TSK(), ADM(), B, N, L
 BLOK (127) : L
-CZYTAJ Z BEBNA OD 5 : U
+CZYTAJ Z BEBNA OD BUSR : U
 (BA) = FND(USR(), U)
-(B) = HON(ADM(), 1, U)
+(B) = HON(ADM(), MAUI, U)
 ( )=HDR(200)
 TEKST
 {"data":
@@ -21,7 +25,7 @@ SKOCZ DO 3
 ,"admin":false
 3) TEKST
 ,"tasks":
-(*L, N) = HMN(TSK(), 4, U)
+(*L, N) = HMN(TSK(), MTUI, U)
 ( )=JAR(TSK(), *L, N)
 TEKST
 }}

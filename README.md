@@ -28,7 +28,7 @@ curl -X POST localhost:8000/api/tasks -d '{"title":"Port Laravela – ZAM-41","h
 - Logowanie jak Sanctum: `POST /api/login` daje token `id|sekret`, który potem idzie w `Authorization: Bearer …`. Do tego `GET /api/user`, `POST /api/logout` i zmiana hasła `PUT /api/password` z polami `old`, `new`, `repeat`.
 - `$fillable`: kolumna w opisie pola (0 guarded, czyli ignorowane; 1 fillable; 2 tylko przy tworzeniu, potem `The password field is prohibited.`).
 - Zadania należą do użytkownika: `user_id` ustawia kontroler z tokenu, a bramka `TOW` (policy) wpuszcza tylko właściciela.
-- Front (`example/resources/app.js`): logowanie i rejestracja, po zalogowaniu lista moich zadań.
+- Front bez zależności (`example/resources/`): logowanie i rejestracja, moje zadania ze statystykami, filtrami, edycją i opisem, zmiana hasła, lista użytkowników dla admina.
 - Relacje: `hasMany`, `hasOne`, `belongsTo` i eager loading do JSON (`GET /api/user` zwraca użytkownika z `"tasks":[...]`).
 - Wspólna pula wierszy na bębnie (896 × 64 słowa) dla wszystkich tabel. Długie obiekty dokładają wiersze-kontynuacje, kiedy się nie mieszczą: `description` ma 400 znaków. Usunięty obiekt zwalnia wiersze, a id dalej rośnie (autoincrement).
 - Komendy aplikacji (`routes/console.php`): `./sakosan app:report [id]`.
@@ -146,9 +146,13 @@ Modelu nie da się zapisać jako liczby, więc `DBQ` zapisuje na bębnie numer t
 $ ./sakosan app:report
     1  Ada (ada@zam41.pl):   2 zadań, zrobione   1, godzin  +5.00
     2  Jan (jan@zam41.pl):   0 zadań, zrobione   0, godzin  +0.00
+$ ./sakosan app:admin 1
+  INFO  Ada <ada@zam41.pl> is now an admin.
 $ ./sakosan app:nic
   ERROR  Command "app:nic" is not defined.
 ```
+
+Bycie adminem to sprawa aplikacji, nie frameworka: przykład ma tabelę `admins`, bramkę `ISA` (`GET /api/users` tylko dla admina) i flagę `"admin"` w `GET /api/user`.
 
 **Kontroler** dostaje `( )=C(MODEL(), A, R)`: `A` to adres na bębnie obiektu z `/{id}` (0 bez id), `R` to adres obiektu zbudowanego z treści żądania. Zmiennych globalnych w SAKO nie ma, więc wspólny jest tylko bęben.
 
