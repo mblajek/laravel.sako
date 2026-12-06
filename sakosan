@@ -3,6 +3,8 @@
 # i błędy są w SAKO (framework/console.sako, ( )=CMD(...) w programie głównym).
 # Ten skrypt jest tylko operatorem ZAM-41: buduje ./application, podaje mu "CMD",
 # dwie liczby losowe, czas i bajty polecenia, a z wyjścia robi znaki UTF-8.
+# Komunikaty taśmy na konsolę operatora (ZMIEN SZPULE przy rotacji logu, miękkie XZ przy
+# pustej szpuli, które program i tak sprawdza przez CHR) pomijamy.
 # Program SAKO nie pisze plików i nie uruchamia innych programów, więc prosi o to operatora:
 #   #FILE ścieżka ... #END   zapis pliku w app/ albo example/ (make:model, make:migration)
 #   #OPERATOR TEST           make test (testy są w osobnym ./application-dev)
@@ -25,7 +27,7 @@ out=$({
     printf '%s' "$*" | od -An -v -tu1 | awk '
         { for (i = 1; i <= NF; i++) b[n++] = $i }
         END { print n + 1; for (i = 0; i < n; i++) printf "%s ", b[i]; print 0; print "*" }'
-} | ./application | awk -v raw=1 -f framework/cgi/decode.awk)
+} | ./application 2> >(grep -v -e '^ZMIEN SZPULE NA' -e '^\*\** X[ZPC] (wiersz [0-9]*)$' >&2) | awk -v raw=1 -f framework/cgi/decode.awk)
 
 if grep -qx '#OPERATOR TEST' <<<"$out"; then exec make -s test; fi
 

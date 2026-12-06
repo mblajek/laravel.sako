@@ -80,9 +80,14 @@ PISZ NA BEBEN OD B : T, MSK, ID
 (OFF) = FOF(TSK(), MTUI)
 PISZ NA BEBEN OD B+OFF : U
 T = 1
-(R) = RST(T, U)
+X = 0
+(R) = RST(T, U, X)
 ( )=ASM(1, R)
+X = TSK(1)
+(R) = RST(T, U, X)
+( )=ASM(0, R)
+X = 0
 ( )=FRE(B)
-(R) = RST(T, U)
+(R) = RST(T, U, X)
 ( )=ASM(0, R)
 WROC
