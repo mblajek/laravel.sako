@@ -1,0 +1,10 @@
+K) ================================================================
+K) LARAVEL SAKO -- KERNEL, CZESC 5: TESTOW NIE MA W ./APPLICATION
+K) (MAKE TEST BUDUJE ./APPLICATION-DEV I WSTAWIA TU WYGENEROWANE TESTY)
+K) ================================================================
+900) LINIA
+SPACJA 2
+TEKST
+INFO  Tests are compiled into ./application-dev only. Run: make test
+LINIA 2
+SKOCZ DO 999

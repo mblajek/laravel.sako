@@ -1,0 +1,61 @@
+K) ================================================================
+K) TESTY APLIKACJI: BRAMKA TASKPOLICY I WITHCOUNT('TASKS')
+K) ================================================================
+PODPROGRAM : ( )=TTO(X)
+CALKOWITE : MTUI, BUSR
+MTUI = 4
+BUSR = 5
+CALKOWITE : X, TSK(), TOW(), A, ID, T, MSK, OFF, U, F
+GDY X = 0 : 90, INACZEJ 1
+90) TEKST
+only the owner passes the task gate
+WROC
+1) F = 2
+( )=SCH(TSK(), F)
+T = TSK(1)
+MSK = 1
+(A, ID) = NEW(TSK())
+PISZ NA BEBEN OD A : T, MSK, ID
+(OFF) = FOF(TSK(), MTUI)
+U = 7
+PISZ NA BEBEN OD A+OFF : U
+PISZ NA BEBEN OD BUSR : U
+( )=ASM(1, TOW(A))
+U = 8
+PISZ NA BEBEN OD BUSR : U
+( )=ASM(0, TOW(A))
+U = 0
+PISZ NA BEBEN OD BUSR : U
+( )=ASM(0, TOW(A))
+WROC
+PODPROGRAM : ( )=TTC(X)
+CALKOWITE : MTUI
+MTUI = 4
+CALKOWITE : X, USR(), TSK(), A1, A2, A, ID, T, MSK, OFF, U, F, I, C
+GDY X = 0 : 90, INACZEJ 1
+90) TEKST
+users list counts tasks per user (withCount)
+WROC
+1) F = 2
+( )=SCH(USR(), F)
+( )=SCH(TSK(), F)
+MSK = 1
+T = 1
+(A1, ID) = NEW(USR())
+PISZ NA BEBEN OD A1 : T, MSK, ID
+(A2, ID) = NEW(USR())
+PISZ NA BEBEN OD A2 : T, MSK, ID
+T = TSK(1)
+U = 1
+(OFF) = FOF(TSK(), MTUI)
+*) (A, ID) = NEW(TSK())
+PISZ NA BEBEN OD A : T, MSK, ID
+PISZ NA BEBEN OD A+OFF : U
+POWTORZ : I=1(1)3
+( )=DBQ(USR())
+( )=WCN(TSK(), MTUI)
+(C) = ILE(A1)
+( )=ASM(3, C)
+(C) = ILE(A2)
+( )=ASM(0, C)
+WROC

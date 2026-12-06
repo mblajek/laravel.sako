@@ -1,0 +1,67 @@
+K) ================================================================
+K) TESTY: OPIS MODELU, UKLAD OBIEKTU I WALIDACJA (SCHEMA.SAKO)
+K) ================================================================
+PODPROGRAM : ( )=TML(X)
+CALKOWITE : X, USR(), OFF, SZ
+GDY X = 0 : 90, INACZEJ 1
+90) TEKST
+user model lays out fields without crossing a drum row
+WROC
+1) ( )=ASM(6, USR(0))
+( )=ASM(1, USR(1))
+(SZ) = FSZ(USR(), 1)
+( )=ASM(21, SZ)
+(OFF) = FOF(USR(), 3)
+( )=ASM(63, OFF)
+(OFF) = PAD(60, 7)
+( )=ASM(63, OFF)
+WROC
+PODPROGRAM : ( )=TVR(X)
+CALKOWITE : X, LGN(), T, MSK, OFF, L, C1, C2, C3, E, FJ, POST, Z
+GDY X = 0 : 90, INACZEJ 1
+90) TEKST
+validation reports the first missing required field
+WROC
+1) T = 0
+MSK = 2
+L = 3
+C1 = 97
+C2 = 64
+C3 = 98
+POST = 2
+Z = 0
+PISZ NA BEBEN OD 512 : T, MSK
+(OFF) = FOF(LGN(), 1)
+PISZ NA BEBEN OD 512+OFF : L, C1, C2, C3
+(E, FJ) = VAL(LGN(), POST, Z)
+( )=ASM(4225, E)
+( )=ASM(2, FJ)
+WROC
+PODPROGRAM : ( )=THS(X)
+CALKOWITE : X, P, H1, H2, H3, I, S1, S2, CST, SAME
+BLOK (7) : P
+BLOK (3) : H1, H2, H3
+GDY X = 0 : 90, INACZEJ 1
+90) TEKST
+hash is repeatable for one salt and differs for another
+WROC
+1) *) P(I) = 97 + I
+POWTORZ : I=0(1)7
+S1 = 1234
+S2 = 5678
+CST = 2
+(*H1) = HSH(*P, 8, S1, S2, CST)
+(*H2) = HSH(*P, 8, S1, S2, CST)
+S2 = 5679
+(*H3) = HSH(*P, 8, S1, S2, CST)
+SAME = 1
+*) GDY H1(I) = H2(I) : 2, INACZEJ 3
+3) SAME = 0
+2) POWTORZ : I=0(1)3
+( )=ATR(SAME)
+SAME = 1
+*) GDY H1(I) = H3(I) : 5, INACZEJ 4
+4) SAME = 0
+5) POWTORZ : I=0(1)3
+( )=ASM(0, SAME)
+WROC

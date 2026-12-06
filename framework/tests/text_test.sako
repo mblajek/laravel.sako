@@ -1,0 +1,54 @@
+K) ================================================================
+K) TESTY: TEKST Z ADRESU, LICZBY I MALE LITERY (REQUEST.SAKO)
+K) ================================================================
+PODPROGRAM : ( )=TLC(X)
+CALKOWITE : X, LOW()
+GDY X = 0 : 90, INACZEJ 1
+90) TEKST
+lower case covers ASCII, Latin-1 and Polish letters
+WROC
+1) ( )=ASM(97, LOW(65))
+( )=ASM(243, LOW(211))
+( )=ASM(322, LOW(321))
+( )=ASM(380, LOW(379))
+( )=ASM(49, LOW(49))
+WROC
+PODPROGRAM : ( )=TUD(X)
+CALKOWITE : X, B, V, S, L, I
+BLOK (1023) : B
+BLOK (499) : V
+TABLICA (8) : S
+PROC=37 C=67 PIEC=53 PROC=37 OSIEM=56 DWA=50 A=97 PLUS=43 B=98
+*
+GDY X = 0 : 90, INACZEJ 1
+90) TEKST
+url decoding turns %C5%82 into one letter and + into a space
+WROC
+1) *) B(I) = S(I)
+POWTORZ : I=0(1)8
+(L) = URD(*B, 0, 9, *V, 499)
+( )=ASM(4, L)
+( )=ASM(322, V(0))
+( )=ASM(97, V(1))
+( )=ASM(32, V(2))
+( )=ASM(98, V(3))
+WROC
+PODPROGRAM : ( )=TPN(X)
+CALKOWITE : X, V, S, I, OK
+BLOK (499) : V
+TABLICA (4) : S
+MINUS=45 JEDEN=49 DWA=50 KROPKA=46 PIEC=53
+*
+GDY X = 0 : 90, INACZEJ 1
+90) TEKST
+query numbers parse with sign and fraction, text does not
+WROC
+1) *) V(I) = S(I)
+POWTORZ : I=0(1)4
+(Y, OK) = PNU(*V, 5)
+( )=ASM(1, OK)
+( )=AEQ(-12.5, Y)
+V(0) = 97
+(Y, OK) = PNU(*V, 1)
+( )=ASM(0, OK)
+WROC
