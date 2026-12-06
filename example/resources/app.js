@@ -242,36 +242,31 @@ function usersView() {
   ];
 }
 
-// Ekran edycji użytkownika (admin): profil, rola admina, nowe hasło, usunięcie konta.
+// Ekran edycji użytkownika (admin), układ jak strona profilu w Jetstreamie:
+// po lewej tytuł i opis sekcji, po prawej karta z formularzem i stopką z przyciskiem.
 function userView() {
-  const u = state.user, self = u.id === state.me.id;
-  const save = (form, body, ok) => act(api('users/' + u.id, 'PATCH', body), ok, form);
-  const profile = h('form', { class: 'card pad stack', novalidate: true, onsubmit: e => {
+  const u = state.user, self = u.id === state.me.id, isAdmin = u.admin_id != null;
+  const section = (title, desc, ...card) => h('section', { class: 'section' },
+    h('div', { class: 'section-head' }, h('h2', {}, title), h('p', {}, desc)),
+    h('div', { class: 'card section-card' }, ...card));
+  const foot = (...kids) => h('div', { class: 'card-foot' }, ...kids);
+  const profile = h('form', { novalidate: true, onsubmit: e => {
     e.preventDefault();
     const f = Object.fromEntries(new FormData(e.target));
-    save(e.target, { name: f.name, email: f.email }, 'Zapisano');
+    act(api('users/' + u.id, 'PATCH', { name: f.name, email: f.email }), 'Zapisano', e.target);
   } },
-    h('h2', {}, 'Profil'),
-    h('label', {}, 'Imię', h('input', { name: 'name', value: u.name, autocomplete: 'off' })),
-    h('label', {}, 'Email', h('input', { name: 'email', value: u.email, autocomplete: 'off' })),
-    h('div', { class: 'actions' }, h('button', { class: 'btn primary' }, 'Zapisz')));
-  const role = h('section', { class: 'card pad stack' },
-    h('h2', {}, 'Rola'),
-    h('label', { class: 'switch' },
-      h('input', { type: 'checkbox', checked: u.admin_id != null, onchange: e => act(
-        e.target.checked ? api('admins', 'POST', { user_id: u.id }) : api('admins/' + u.admin_id, 'DELETE'),
-        e.target.checked ? `${u.name} jest adminem` : `${u.name} nie jest już adminem`) }),
-      h('span', {}, 'Administrator')),
-    h('p', { class: 'note' }, self ? 'Swojej roli nie odbierzesz: backend odpowie 422.' : 'POST /api/admins albo DELETE /api/admins/{id}.'));
-  const pass = h('form', { class: 'card pad stack', novalidate: true, onsubmit: e => {
+    h('div', { class: 'card-body stack' },
+      h('label', {}, 'Imię', h('input', { name: 'name', value: u.name, autocomplete: 'off' })),
+      h('label', {}, 'Email', h('input', { name: 'email', value: u.email, autocomplete: 'off' }))),
+    foot(h('button', { class: 'btn primary' }, 'Zapisz')));
+  const pass = h('form', { novalidate: true, onsubmit: e => {
     e.preventDefault();
     const form = e.target;
     act(api('users/' + u.id, 'PATCH', { password: form.elements.password.value }).then(() => form.reset()), 'Hasło ustawione', form);
   } },
-    h('h2', {}, 'Nowe hasło'),
-    h('label', {}, 'Hasło', h('input', { name: 'password', type: 'password', autocomplete: 'new-password' })),
-    h('p', { class: 'note' }, 'Bez starego hasła może je ustawić tylko admin (UserPolicy).'),
-    h('div', { class: 'actions' }, h('button', { class: 'btn' }, 'Ustaw hasło')));
+    h('div', { class: 'card-body stack' },
+      h('label', {}, 'Nowe hasło', h('input', { name: 'password', type: 'password', autocomplete: 'new-password' }))),
+    foot(h('button', { class: 'btn' }, 'Ustaw hasło')));
   const remove = () => confirmDialog(`Usunąć ${u.name}?`,
     `Razem z kontem znikną ${u.tasks_count} ${plural(u.tasks_count, 'zadanie', 'zadania', 'zadań')} (UserController@destroy usuwa je jawnie) i sesje (cascadeOnDelete).`,
     'Usuń konto', async () => {
@@ -279,16 +274,36 @@ function userView() {
       if (self) { state.token = null; state.me = null; store.set('sako-token', null); render(); return; }
       state.view = 'users'; toast(`Usunięto ${u.name}`); await load(); render();
     });
+  const initials = u.name.split(/\s+/).map(w => w[0]).join('').slice(0, 2).toUpperCase();
   return [
     h('button', { class: 'btn ghost small back', onclick: () => { state.view = 'users'; act(Promise.resolve()); } }, '← Użytkownicy'),
-    h('h1', {}, u.name, u.admin_id != null && h('span', { class: 'badge title-badge' }, 'admin')),
-    h('p', { class: 'sub' }, `${u.email} · id ${u.id} · ${u.tasks_count} ${plural(u.tasks_count, 'zadanie', 'zadania', 'zadań')} · konto od ${when(u.created_at)}`),
-    h('div', { class: 'grid2' }, profile, h('div', { class: 'stack' }, role, pass)),
-    h('section', { class: 'card pad danger-zone' },
-      h('div', {}, h('h2', {}, 'Usunięcie konta'), h('p', { class: 'note' }, u.admin_id != null
-        ? 'Admina nie da się usunąć: klucz obcy admins.user_id ma restrictOnDelete. Najpierw odbierz rolę.'
-        : 'DELETE /api/users/' + u.id + ' (swoje konto albo admin).')),
-      h('button', { class: 'btn danger-fill', onclick: remove, disabled: u.admin_id != null }, 'Usuń użytkownika')),
+    h('header', { class: 'profile-head' },
+      h('div', { class: 'avatar', 'aria-hidden': 'true' }, initials),
+      h('div', {},
+        h('h1', {}, u.name, isAdmin && h('span', { class: 'badge title-badge' }, 'admin')),
+        h('p', { class: 'sub' }, u.email)),
+      h('dl', { class: 'facts' },
+        h('div', {}, h('dt', {}, 'id'), h('dd', {}, u.id)),
+        h('div', {}, h('dt', {}, 'zadania'), h('dd', {}, u.tasks_count)),
+        h('div', {}, h('dt', {}, 'konto od'), h('dd', {}, when(u.created_at))),
+        h('div', {}, h('dt', {}, 'zmieniono'), h('dd', {}, when(u.updated_at))))),
+    section('Profil', 'Imię i adres e-mail. Email musi być unikalny (reguła unique, bez wielkości liter).', profile),
+    section('Rola', 'Administrator widzi listę użytkowników i może ich edytować. POST /api/admins albo DELETE /api/admins/{id}.',
+      h('div', { class: 'card-body' },
+        h('label', { class: 'switch' },
+          h('input', { type: 'checkbox', checked: isAdmin, onchange: e => act(
+            e.target.checked ? api('admins', 'POST', { user_id: u.id }) : api('admins/' + u.admin_id, 'DELETE'),
+            e.target.checked ? `${u.name} jest adminem` : `${u.name} nie jest już adminem`) }),
+          h('span', {}, 'Administrator')),
+        self && h('p', { class: 'note' }, 'Swojej roli nie odbierzesz: backend odpowie 422.'))),
+    section('Hasło', 'Admin ustawia hasło bez podawania starego (UserPolicy). Każdy zmienia swoje w oknie „Hasło” na pasku.', pass),
+    section('Usunięcie konta', isAdmin
+      ? 'Admina nie da się usunąć: klucz obcy admins.user_id ma restrictOnDelete. Najpierw odbierz rolę.'
+      : 'Konto znika na stałe razem z zadaniami i sesjami. DELETE /api/users/' + u.id + '.',
+      h('div', { class: 'card-body' }, h('p', { class: 'note' }, isAdmin
+        ? 'Usunięcie jest zablokowane, dopóki użytkownik ma rolę admina.'
+        : `Zadania (${u.tasks_count}) usuwa kontroler, sesje znikają kaskadowo.`)),
+      foot(h('button', { class: 'btn danger-fill', onclick: remove, disabled: isAdmin }, 'Usuń użytkownika'))),
   ];
 }
 
