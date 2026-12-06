@@ -6,7 +6,7 @@
 #   modele, kontrolery, bramki i komendy aplikacji   -> var/build/app.sako
 # Kod aplikacji: app/ (osobne repozytorium), a bez niego example/.
 # make test: to samo plus testy z framework/tests i $(SRC)/tests -> ./application-dev
-# z bębnem tylko w pamięci (każde uruchomienie to RefreshDatabase).
+# z wbudowanym sako-dev.ini (osobny bęben database/beben-dev.bin i taśma var/log/laravel-dev.tape).
 
 SRC  ?= $(if $(wildcard app/api.sako),app,example)
 SAKO ?= sako
@@ -48,7 +48,6 @@ test: build
 	@awk -f framework/cgi/tests.awk $(TESTS) > $(B)/tests.sako
 	@cat $(KERNEL) $(B)/tests.sako $(B)/framework.sako $(B)/app.sako $(B)/migration-names.sako $(TESTS) > $(B)/build-dev.sako
 	@echo KONIEC >> $(B)/build-dev.sako
-	@printf 'beben = 64k\n' > $(B)/sako-dev.ini
-	@$(SAKO) -m $(B)/sako-dev.ini -z application-dev $(B)/build-dev.sako
+	@$(SAKO) -m sako-dev.ini -z application-dev $(B)/build-dev.sako
 	@echo TEST | ./application-dev | awk -v raw=1 -f framework/cgi/decode.awk | tee $(B)/test.out
 	@! grep -q ' failed' $(B)/test.out

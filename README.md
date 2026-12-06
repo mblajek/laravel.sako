@@ -41,7 +41,7 @@ curl -X POST localhost:8000/api/tasks -d '{"title":"Port Laravela – ZAM-41","h
 - `./sakosan migrate` jak w Laravelu: `INFO  Nothing to migrate.` albo tylko oczekujące migracje z `DONE`; `migrate:status` z kolumną `Batch / Status` (`[2] Ran`, `Pending`); `migrate:fresh` z `Dropping all tables`. Migracje dalej są fragmentami programu głównego, a `make build` (`framework/cgi/migrations.awk`) owija każde `( )=SCH(…)` w migrator `MIG` z podprogramem wypisującym nazwę.
 - `sakosan` to sam operator: buduje `./application` i podaje mu `CMD`, liczby losowe, czas i bajty polecenia. Wszystkie komendy (frameworka i aplikacji) zgłaszają się w SAKO przez `( )=CMD(SYGNATURA(), OBSŁUGA())`: dopasowanie nazwy i skrótu jak w artisanie (`abo` → `about`, `mak:mod` → `make:model`, `mi:` → `Did you mean one of these?`), `list` z przestrzeniami nazw, opisy i `Command "x" is not defined.` liczy program SAKO w kilku przebiegach. Operator robi tylko to, czego SAKO nie umie: zapisuje pliki (`#FILE`) i uruchamia `make test` (`#OPERATOR TEST`). Jest też `./sakosan inspire`.
 - `./sakosan make:model Post` i `make:migration create_posts_table`: SAKO pisze kod SAKO (model z polami `id`, `name`, `created_at`, `updated_at` i migrację z datą w nazwie), a `sakosan` zapisuje pliki.
-- Testy w SAKO: `make test` (albo `./sakosan test`) dokleja `framework/tests` i `<app>/tests` do `./application-dev` z bębnem w pamięci i wypisuje wynik jak Pest (`PASS`, `✓`, `Failed asserting that 3 is identical to 4.`, `Tests: 11 passed (36 assertions)`).
+- Testy w SAKO: `make test` (albo `./sakosan test`) dokleja `framework/tests` i `<app>/tests` do `./application-dev` z wbudowanym `sako-dev.ini` (osobny bęben `database/beben-dev.bin` i taśma `var/log/laravel-dev.tape`, jak `.env.testing`) i wypisuje wynik jak Pest (`PASS`, `✓`, `Failed asserting that 3 is identical to 4.`, `Tests: 11 passed (36 assertions)`).
 - Front bez zależności (`example/resources/`, pod `/app`): logowanie i rejestracja, moje zadania ze statystykami, filtrami, edycją i opisem, zmiana hasła, ekran przerwy technicznej. Admin dostaje listę użytkowników (sortowanie po kolumnach, też po liczbie zadań, filtry w nagłówkach, strony) i ekran edycji użytkownika: profil, rola admina, nowe hasło bez starego (tylko admin) i usunięcie konta. Formularze nie mają walidacji przeglądarki: błędy 422 przychodzą z SAKO i pokazują się przy polach.
 - Relacje: `hasMany`, `hasOne`, `belongsTo` i eager loading do JSON (`GET /api/user` zwraca użytkownika z `"tasks":[...]`).
 - Wspólna pula wierszy na bębnie (896 × 64 słowa) dla wszystkich tabel. Długie obiekty dokładają wiersze-kontynuacje, kiedy się nie mieszczą: `description` ma 400 znaków. Usunięty obiekt zwalnia wiersze, a id dalej rośnie (autoincrement).
@@ -225,6 +225,7 @@ public/           DocumentRoot: .htaccess, index.cgi, resources/ (kopia z aplika
 database/         beben.bin
 docker/           Dockerfile (sako.rs z GitHuba + httpd:2.4), apache.conf, entrypoint
 sako.ini          konfiguracja maszyny, wbudowywana w ./application
+sako-dev.ini      maszyna dev/testowa (osobny bęben i taśma), wbudowywana w ./application-dev
 sakosan           artisan: operator (make build, bajty polecenia na wejście, pliki, make test)
 ```
 

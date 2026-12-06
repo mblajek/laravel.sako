@@ -297,12 +297,12 @@ function userView() {
           h('span', {}, 'Administrator')),
         self && h('p', { class: 'note' }, 'Swojej roli nie odbierzesz: backend odpowie 422.'))),
     section('Hasło', 'Admin ustawia hasło bez podawania starego (UserPolicy). Każdy zmienia swoje w oknie „Hasło” na pasku.', pass),
-    section('Usunięcie konta', isAdmin
-      ? 'Admina nie da się usunąć: klucz obcy admins.user_id ma restrictOnDelete. Najpierw odbierz rolę.'
-      : 'Konto znika na stałe razem z zadaniami i sesjami. DELETE /api/users/' + u.id + '.',
+    section('Usunięcie konta', 'DELETE /api/users/' + u.id + '. Zadania usuwa jawnie UserController@destroy (ich klucz obcy ma restrictOnDelete), sesje mają cascadeOnDelete, a rola admina blokuje usunięcie.',
       h('div', { class: 'card-body' }, h('p', { class: 'note' }, isAdmin
-        ? 'Usunięcie jest zablokowane, dopóki użytkownik ma rolę admina.'
-        : `Zadania (${u.tasks_count}) usuwa kontroler, sesje znikają kaskadowo.`)),
+        ? 'Najpierw odbierz rolę admina: dopóki ją ma, usunięcia nie przepuści klucz obcy admins.user_id.'
+        : u.tasks_count
+          ? `Konto zniknie na stałe razem z ${u.tasks_count} ${plural(u.tasks_count, 'zadaniem', 'zadaniami', 'zadaniami')} i sesjami.`
+          : 'Konto zniknie na stałe razem z sesjami. Zadań nie ma.')),
       foot(h('button', { class: 'btn danger-fill', onclick: remove, disabled: isAdmin }, 'Usuń użytkownika'))),
   ];
 }

@@ -3,6 +3,7 @@
 /app
 /var
 /database/beben.bin
+/database/beben-dev.bin
 /database/*.lock
 /public/resources
 /local
