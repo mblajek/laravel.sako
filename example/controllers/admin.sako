@@ -9,15 +9,41 @@ K) ================================================================
 PODPROGRAM : ( )=UIX(M(), A, R)
 CALKOWITE : MTUI
 MTUI = 4
-CALKOWITE : M(), A, R, TSK()
-GDY A > 0 : 9, INACZEJ 1
-1) ( )=DBQ(M())
+CALKOWITE : M(), A, R, TSK(), L, N
+BLOK (127) : L
+( )=DBQ(M())
 ( )=WCN(TSK(), MTUI)
-( )=DBR(M())
+GDY A > 0 : 9, INACZEJ 1
+1) ( )=DBR(M())
 ( )=HDR(200)
 ( )=PAG(M(), UAD(), WAD())
 WROC
-9) ( )=IDX(M(), A, R)
+K) SHOW (/API/USERS/{ID}): TEN SAM UZYTKOWNIK Z ADMINEM I LICZBA ZADAN
+9) L(0) = A
+N = 1
+( )=WAD(*L, N)
+( )=HDR(200)
+TEKST
+{"data":
+( )=UAD(M(), A)
+TEKST
+}
+LINIA
+WROC
+K) ================================================================
+K) USERCONTROLLER@UPDATE: IMIE I EMAIL ZMIENIA WLASCICIEL ALBO ADMIN, HASLO BEZ
+K) STAREGO USTAWIA TYLKO ADMIN (SAM UZYTKOWNIK MA PUT /API/PASSWORD)
+K) ================================================================
+PODPROGRAM : ( )=UUP(M(), A, R)
+CALKOWITE : MUPW
+MUPW = 3
+CALKOWITE : M(), A, R, MSK, ISA()
+CZYTAJ Z BEBNA OD R+1 : MSK
+GDY MOD(DIV(MSK, 2*MUPW), 2) = 1 : 1, INACZEJ 8
+1) GDY ISA(A) = 1 : 8, INACZEJ 9
+8) ( )=UPD(M(), A, R)
+WROC
+9) ( )=RER(403, 7)
 WROC
 PODPROGRAM : ( )=WAD(*L, N)
 CALKOWITE : MAUI

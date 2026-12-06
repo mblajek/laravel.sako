@@ -9,13 +9,16 @@ const store = {
 };
 const state = {
   token: store.get('sako-token'), me: null, tasks: [], view: 'tasks', filter: store.get('sako-filter') || 'all',
-  editing: null, authTab: 'login',
+  editing: null, authTab: 'login', userId: null, user: null,
   users: { rows: [], meta: null, sort: '-created_at', page: 1, filter: { name: '', email: '' } },
 };
 
 async function api(path, method = 'GET', body) {
   const headers = state.token ? { Authorization: 'Bearer ' + state.token } : {};
-  const r = await fetch('/api/' + path, { method, headers, body: body && JSON.stringify(body) });
+  // Tekst to parametry zapytania w treści (metoda QUERY), obiekt idzie jako JSON.
+  const form = typeof body === 'string';
+  if (body != null) headers['Content-Type'] = form ? 'application/x-www-form-urlencoded' : 'application/json';
+  const r = await fetch('/api/' + path, { method, headers, body: form ? body : body && JSON.stringify(body) });
   const json = r.status === 204 ? null : await r.json().catch(() => null);
   if (r.status === 401 && state.token) { state.token = null; store.set('sako-token', null); }
   if (!r.ok) throw Object.assign(new Error(json?.message ?? 'Błąd ' + r.status), { status: r.status, errors: json?.errors });
@@ -65,14 +68,14 @@ function showErrors(form, e) {
 }
 
 // --- dane ---
+// Lista użytkowników idzie nową metodą HTTP QUERY: GET z parametrami w treści.
 function usersQuery() {
   const u = state.users, q = new URLSearchParams({ sort: u.sort, page: u.page, per_page: 10 });
-  let s = q.toString();
-  for (const [k, v] of Object.entries(u.filter)) if (v) s += `&filter[${k}]=` + encodeURIComponent(v);
-  return 'users?' + s;
+  for (const [k, v] of Object.entries(u.filter)) if (v) q.append(`filter[${k}]`, v);
+  return q.toString();
 }
 async function loadUsers() {
-  const r = await api(usersQuery());
+  const r = await api('users', 'QUERY', usersQuery());
   state.users.rows = r.data;
   state.users.meta = r.meta;
 }
@@ -83,6 +86,7 @@ async function load() {
   state.tasks = tasks;
   if (!me.admin) state.view = 'tasks';
   if (state.view === 'users') await loadUsers();
+  if (state.view === 'user') state.user = (await api('users/' + state.userId)).data;
 }
 async function act(promise, ok, form) {
   try { await promise; if (ok) toast(ok); await load(); render(); }
@@ -120,7 +124,8 @@ function authView() {
 }
 
 function bar() {
-  const nav = (id, text) => h('button', { 'aria-current': state.view === id ? 'page' : null, onclick: () => { state.view = id; act(Promise.resolve()); } }, text);
+  const current = state.view === 'user' ? 'users' : state.view;
+  const nav = (id, text) => h('button', { 'aria-current': current === id ? 'page' : null, onclick: () => { state.view = id; act(Promise.resolve()); } }, text);
   return h('header', { class: 'bar' }, h('div', { class: 'bar-in' },
     h('a', { class: 'brand', href: '#' }, 'LARAVEL SAKO', h('small', {}, 'ZAM-41')),
     state.me.admin && h('nav', { class: 'nav' }, nav('tasks', 'Zadania'), nav('users', 'Użytkownicy')),
@@ -215,29 +220,87 @@ function usersView() {
       if (again) { again.focus(); again.setSelectionRange(pos, pos); }
     }, 350);
   } });
-  const toggle = row => {
-    const self = row.id === state.me.id;
-    return h('label', { class: 'switch', title: self ? 'Swojego admina nie odbierzesz (sprawdza to backend)' : '' },
-      h('input', { type: 'checkbox', checked: row.admin_id != null, onchange: e => act(
-        e.target.checked ? api('admins', 'POST', { user_id: row.id }) : api('admins/' + row.admin_id, 'DELETE'),
-        e.target.checked ? `${row.name} jest adminem` : `${row.name} nie jest już adminem`) }),
-      h('span', {}, row.admin_id != null ? 'admin' : '—'));
-  };
+  const open = row => { state.view = 'user'; state.userId = row.id; act(Promise.resolve()); };
   return [
     h('h1', {}, 'Użytkownicy'),
-    h('p', { class: 'sub' }, 'Sortowanie, filtry i strony liczy backend: ', h('code', {}, '/api/' + usersQuery())),
+    h('p', { class: 'sub' }, 'Sortowanie, filtry, liczbę zadań (withCount) i strony liczy backend: ',
+      h('code', {}, 'QUERY /api/users'), ' z treścią ', h('code', {}, usersQuery())),
     h('div', { class: 'card table-wrap' }, h('table', {},
       h('thead', {},
-        h('tr', {}, th('id', 'id'), th('name', 'Imię'), th('email', 'Email'), th('created_at', 'Utworzono'), h('th', {}, 'Admin')),
-        h('tr', { class: 'filters-row' }, h('td'), h('td', {}, filterInput('name')), h('td', {}, filterInput('email')), h('td'), h('td'))),
-      h('tbody', {}, u.rows.length ? u.rows.map(r => h('tr', {},
-        h('td', { class: 'mono' }, r.id), h('td', {}, r.name), h('td', {}, r.email), h('td', { class: 'mono' }, when(r.created_at)), h('td', {}, toggle(r))))
-        : h('tr', {}, h('td', { colspan: 5, class: 'empty' }, 'Nikt nie pasuje do filtrów.'))))),
+        h('tr', {}, th('id', 'id'), th('name', 'Imię'), th('email', 'Email'), th('tasks_count', 'Zadania'), th('created_at', 'Utworzono'), h('th', {}, 'Rola')),
+        h('tr', { class: 'filters-row' }, h('td'), h('td', {}, filterInput('name')), h('td', {}, filterInput('email')), h('td'), h('td'), h('td'))),
+      h('tbody', {}, u.rows.length ? u.rows.map(r => h('tr', { class: 'click', onclick: () => open(r) },
+        h('td', { class: 'mono' }, r.id),
+        h('td', {}, h('button', { class: 'link', onclick: e => { e.stopPropagation(); open(r); } }, r.name)),
+        h('td', {}, r.email), h('td', { class: 'mono num' }, r.tasks_count), h('td', { class: 'mono' }, when(r.created_at)),
+        h('td', {}, r.admin_id != null ? h('span', { class: 'badge' }, 'admin') : h('span', { class: 'muted' }, '—'))))
+        : h('tr', {}, h('td', { colspan: 6, class: 'empty' }, 'Nikt nie pasuje do filtrów.'))))),
     m && h('div', { class: 'pager' },
       h('button', { class: 'btn small', disabled: m.current_page <= 1, onclick: () => { u.page--; act(Promise.resolve()); } }, '← Poprzednia'),
       h('span', {}, `Strona ${m.current_page} z ${m.last_page} · ${m.total} ${plural(m.total, 'osoba', 'osoby', 'osób')}`),
       h('button', { class: 'btn small', disabled: m.current_page >= m.last_page, onclick: () => { u.page++; act(Promise.resolve()); } }, 'Następna →')),
   ];
+}
+
+// Ekran edycji użytkownika (admin): profil, rola admina, nowe hasło, usunięcie konta.
+function userView() {
+  const u = state.user, self = u.id === state.me.id;
+  const save = (form, body, ok) => act(api('users/' + u.id, 'PATCH', body), ok, form);
+  const profile = h('form', { class: 'card pad stack', novalidate: true, onsubmit: e => {
+    e.preventDefault();
+    const f = Object.fromEntries(new FormData(e.target));
+    save(e.target, { name: f.name, email: f.email }, 'Zapisano');
+  } },
+    h('h2', {}, 'Profil'),
+    h('label', {}, 'Imię', h('input', { name: 'name', value: u.name, autocomplete: 'off' })),
+    h('label', {}, 'Email', h('input', { name: 'email', value: u.email, autocomplete: 'off' })),
+    h('div', { class: 'actions' }, h('button', { class: 'btn primary' }, 'Zapisz')));
+  const role = h('section', { class: 'card pad stack' },
+    h('h2', {}, 'Rola'),
+    h('label', { class: 'switch' },
+      h('input', { type: 'checkbox', checked: u.admin_id != null, onchange: e => act(
+        e.target.checked ? api('admins', 'POST', { user_id: u.id }) : api('admins/' + u.admin_id, 'DELETE'),
+        e.target.checked ? `${u.name} jest adminem` : `${u.name} nie jest już adminem`) }),
+      h('span', {}, 'Administrator')),
+    h('p', { class: 'note' }, self ? 'Swojej roli nie odbierzesz: backend odpowie 422.' : 'POST /api/admins albo DELETE /api/admins/{id}.'));
+  const pass = h('form', { class: 'card pad stack', novalidate: true, onsubmit: e => {
+    e.preventDefault();
+    const form = e.target;
+    act(api('users/' + u.id, 'PATCH', { password: form.elements.password.value }).then(() => form.reset()), 'Hasło ustawione', form);
+  } },
+    h('h2', {}, 'Nowe hasło'),
+    h('label', {}, 'Hasło', h('input', { name: 'password', type: 'password', autocomplete: 'new-password' })),
+    h('p', { class: 'note' }, 'Bez starego hasła może je ustawić tylko admin (UserPolicy).'),
+    h('div', { class: 'actions' }, h('button', { class: 'btn' }, 'Ustaw hasło')));
+  const remove = () => confirmDialog(`Usunąć ${u.name}?`,
+    `Razem z kontem znikną ${u.tasks_count} ${plural(u.tasks_count, 'zadanie', 'zadania', 'zadań')}, sesje i rola admina (cascadeOnDelete).`,
+    'Usuń konto', async () => {
+      await api('users/' + u.id, 'DELETE');
+      if (self) { state.token = null; state.me = null; store.set('sako-token', null); render(); return; }
+      state.view = 'users'; toast(`Usunięto ${u.name}`); await load(); render();
+    });
+  return [
+    h('button', { class: 'btn ghost small back', onclick: () => { state.view = 'users'; act(Promise.resolve()); } }, '← Użytkownicy'),
+    h('h1', {}, u.name, u.admin_id != null && h('span', { class: 'badge title-badge' }, 'admin')),
+    h('p', { class: 'sub' }, `${u.email} · id ${u.id} · ${u.tasks_count} ${plural(u.tasks_count, 'zadanie', 'zadania', 'zadań')} · konto od ${when(u.created_at)}`),
+    h('div', { class: 'grid2' }, profile, h('div', { class: 'stack' }, role, pass)),
+    h('section', { class: 'card pad danger-zone' },
+      h('div', {}, h('h2', {}, 'Usunięcie konta'), h('p', { class: 'note' }, 'DELETE /api/users/' + u.id + ' (swoje konto albo admin).')),
+      h('button', { class: 'btn danger-fill', onclick: remove }, 'Usuń użytkownika')),
+  ];
+}
+
+function confirmDialog(title, text, okText, onOk) {
+  const err = h('p', { class: 'field-err' });
+  const dlg = h('dialog', {}, h('h2', {}, title), h('p', { class: 'note' }, text), err,
+    h('div', { class: 'actions' },
+      h('button', { type: 'button', class: 'btn ghost', onclick: () => dlg.close() }, 'Anuluj'),
+      h('button', { type: 'button', class: 'btn danger-fill', onclick: async () => {
+        try { await onOk(); dlg.close(); } catch (e) { err.textContent = e.message; }
+      } }, okText)));
+  dlg.addEventListener('close', () => dlg.remove());
+  document.body.append(dlg);
+  dlg.showModal();
 }
 
 function passwordDialog() {
@@ -278,7 +341,8 @@ function maintenanceView() {
 
 function render() {
   if (!state.token || !state.me) { root.replaceChildren(authView()); return; }
-  root.replaceChildren(bar(), h('main', {}, state.view === 'users' ? usersView() : tasksView()),
+  const view = { users: usersView, user: userView }[state.view] ?? tasksView;
+  root.replaceChildren(bar(), h('main', {}, view()),
     h('footer', {}, 'Laravel SAKO · REST API w SAKO (ZAM-41, 1962) · baza danych na bębnie'));
 }
 
