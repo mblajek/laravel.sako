@@ -101,3 +101,27 @@ footer { text-align: center; color: var(--muted); font: .8rem var(--mono); paddi
   .stats { gap: .5rem; }
   .stat { padding: .6rem; }
 }
+
+/* walidacja z backendu, tabela z sortowaniem i filtrami, przełącznik, stronicowanie */
+.field-err { color: var(--accent); font-size: .82rem; margin: -.35rem 0 0; }
+[aria-invalid="true"] { border-color: var(--accent); }
+.hint { color: var(--muted); font-size: .82rem; margin: .9rem 0 0; text-align: center; }
+.task .meta { grid-column: 2 / 4; margin: 0; color: var(--muted); font: .75rem var(--mono); }
+.table-wrap { overflow-x: auto; }
+th button.sort { border: 0; background: none; color: inherit; font: inherit; cursor: pointer; padding: 0; display: inline-flex; gap: .3rem; align-items: center; }
+th[aria-sort="ascending"], th[aria-sort="descending"] { color: var(--ink); }
+.arrow { font-size: .7rem; opacity: .6; }
+.filters-row td { padding-top: 0; }
+.filters-row input { padding: .3rem .5rem; font-size: .85rem; }
+td.empty { text-align: center; color: var(--muted); padding: 1.5rem; }
+.switch { display: inline-flex; align-items: center; gap: .4rem; cursor: pointer; color: var(--muted); font-size: .85rem; }
+.switch input { appearance: none; width: 2.1rem; height: 1.2rem; border-radius: 99px; background: var(--line); position: relative; cursor: pointer; padding: 0; border: 0; transition: background .15s; }
+.switch input::after { content: ""; position: absolute; top: .15rem; left: .15rem; width: .9rem; height: .9rem; border-radius: 50%; background: var(--panel); transition: transform .15s; }
+.switch input:checked { background: var(--accent); }
+.switch input:checked::after { transform: translateX(.9rem); }
+.pager { display: flex; justify-content: space-between; align-items: center; gap: .75rem; margin-top: .75rem; color: var(--muted); font-size: .9rem; }
+.btn:disabled { opacity: .45; cursor: default; }
+code { font-family: var(--mono); font-size: .82em; background: var(--chip); padding: .05rem .35rem; border-radius: .3rem; overflow-wrap: anywhere; }
+.maint { text-align: center; padding: 2rem 1.25rem; }
+.maint h1 { font: 700 3rem var(--mono); color: var(--accent); margin: 0; }
+td.mono { white-space: nowrap; }

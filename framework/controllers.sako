@@ -17,19 +17,25 @@ TEKST
 LINIA
 WROC
 2) ( )=DBQ(M())
-(*L, N) = DBG(0, 127)
+( )=DBR(M())
 ( )=HDR(200)
-( )=JLS(M(), *L, N)
+( )=PAG(M(), JOB())
 WROC
 PODPROGRAM : ( )=STO(M(), A, R)
-CALKOWITE : M(), A, R, T, ID, BA, MSK
+CALKOWITE : M(), A, R, T, ID, BA, MSK, FULL
 T = M(1)
 (BA, ID) = NEW(M())
 GDY BA > 0 : 1, INACZEJ 8
 1) ( )=CPY(M(), R, BA, 1)
 MSK = 2*M(0) - 1
 PISZ NA BEBEN OD BA : T, MSK, ID
-( )=HDR(201)
+( )=TSM(M(), BA, 1)
+K) ZABRAKLO WIERSZY NA DLUGIE POLA: WYCOFUJEMY OBIEKT
+CZYTAJ Z BEBNA OD 4 : FULL
+GDY FULL = 1 : 7, INACZEJ 2
+7) ( )=FRE(BA)
+SKOCZ DO 8
+2) ( )=HDR(201)
 TEKST
 {"data":
 ( )=JOB(M(), BA)
@@ -40,16 +46,21 @@ WROC
 8) ( )=RER(507, 5)
 WROC
 PODPROGRAM : ( )=UPD(M(), A, R)
-CALKOWITE : M(), A, R
+CALKOWITE : M(), A, R, FULL
 GDY A > 0 : 1, INACZEJ 9
 1) ( )=CPY(M(), R, A, 0)
-( )=HDR(200)
+( )=TSM(M(), A, 0)
+CZYTAJ Z BEBNA OD 4 : FULL
+GDY FULL = 1 : 8, INACZEJ 2
+2) ( )=HDR(200)
 TEKST
 {"data":
 ( )=JOB(M(), A)
 TEKST
 }
 LINIA
+WROC
+8) ( )=RER(507, 5)
 WROC
 9) ( )=RER(405, 2)
 WROC

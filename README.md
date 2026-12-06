@@ -28,7 +28,11 @@ curl -X POST localhost:8000/api/tasks -d '{"title":"Port Laravela – ZAM-41","h
 - Logowanie jak Sanctum: `POST /api/login` daje token `id|sekret`, który potem idzie w `Authorization: Bearer …`. Do tego `GET /api/user`, `POST /api/logout` i zmiana hasła `PUT /api/password` z polami `old`, `new`, `repeat`.
 - `$fillable`: kolumna w opisie pola (0 guarded, czyli ignorowane; 1 fillable; 2 tylko przy tworzeniu, potem `The password field is prohibited.`).
 - Zadania należą do użytkownika: `user_id` ustawia kontroler z tokenu, a bramka `TOW` (policy) wpuszcza tylko właściciela.
-- Front bez zależności (`example/resources/`): logowanie i rejestracja, moje zadania ze statystykami, filtrami, edycją i opisem, zmiana hasła, lista użytkowników dla admina.
+- `created_at` / `updated_at` (typ pola 5): czas podaje operator (`date +%s`), a SAKO samo liczy z niego datę ISO `2026-12-06T18:01:01.000000Z` (algorytm dni → data).
+- Reguły `unique` (np. email, `The email has already been taken.`) i zakres liczb całkowitych (`must be between …`).
+- Zapytanie z adresu jak `spatie/laravel-query-builder` i `->paginate()`: `GET /api/users?filter[name]=ł&sort=-created_at&page=2&per_page=10` zwraca `{"data":[…],"links":{…},"meta":{"current_page":2,…,"total":40}}`. Filtr tekstu działa jak „zawiera”, bez wielkości liter, także dla polskich liter.
+- `./sakosan down` / `up` (503 `Service Unavailable` dla wszystkich żądań) i `./sakosan about`.
+- Front bez zależności (`example/resources/`): logowanie i rejestracja, moje zadania ze statystykami, filtrami, edycją i opisem, zmiana hasła, ekran przerwy technicznej. Admin dostaje listę użytkowników z sortowaniem po kolumnach, filtrami w nagłówkach, stronami i przełącznikiem admina. Formularze nie mają walidacji przeglądarki: błędy 422 przychodzą z SAKO i pokazują się przy polach.
 - Relacje: `hasMany`, `hasOne`, `belongsTo` i eager loading do JSON (`GET /api/user` zwraca użytkownika z `"tasks":[...]`).
 - Wspólna pula wierszy na bębnie (896 × 64 słowa) dla wszystkich tabel. Długie obiekty dokładają wiersze-kontynuacje, kiedy się nie mieszczą: `description` ma 400 znaków. Usunięty obiekt zwalnia wiersze, a id dalej rośnie (autoincrement).
 - Komendy aplikacji (`routes/console.php`): `./sakosan app:report [id]`.
@@ -161,7 +165,12 @@ Bycie adminem to sprawa aplikacji, nie frameworka: przykład ma tabelę `admins`
 | adres | zawartość |
 |---|---|
 | 1 | licznik żądań |
-| 2, 3 | sól dla `Hash::make` z bieżącego żądania |
+| 2, 3 | sól i sekret tokenu z bieżącego żądania (2 × 22 bity z `/dev/urandom`) |
+| 4 | zabrakło wierszy przy zapisie (507) |
+| 9 | przerwa techniczna (`sakosan down`) |
+| 84, 86 | `?zapytanie`: początek i koniec w bajtach żądania |
+| 88 | czas od operatora (sekundy od 1970, liczba ułamkowa) |
+| 5120 | jawne hasło do `Hash::make` po walidacji |
 | 5, 6 | zalogowany użytkownik i jego sesja (z tokenu), 0 = gość |
 | 10–14 | metoda, obsłużone, id, zasób pasuje (405), tryb |
 | 20–61 | nazwa zasobu z URI |

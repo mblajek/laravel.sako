@@ -12,4 +12,21 @@ CZYTAJ Z BEBNA OD 82 : PL
 TEKST
 " is not defined.
 LINIA 2
+SKOCZ DO 999
+K) ---------------- SAKOSAN DOWN / UP / ABOUT ----------------
+800) PISZ NA BEBEN OD 9 : ONE
+LINIA
+SPACJA 2
+TEKST
+INFO  Application is now in maintenance mode.
+LINIA 2
+SKOCZ DO 999
+810) PISZ NA BEBEN OD 9 : ZERO
+LINIA
+SPACJA 2
+TEKST
+INFO  Application is now live.
+LINIA 2
+SKOCZ DO 999
+820) ( )=ABT(0)
 999) STOP NASTEPNY

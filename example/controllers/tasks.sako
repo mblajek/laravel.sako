@@ -1,7 +1,8 @@
 K) ================================================================
 K) TASKCONTROLLER@INDEX
 K)   $REQUEST->USER()->TASKS()->ORDERBY('DONE')->GET()
-K) TYLKO MOJE, NIESKONCZONE NAJPIERW (SORTOWANIE STABILNE, DALEJ PO ID).
+K) TYLKO MOJE, NIESKONCZONE NAJPIERW (SORTOWANIE STABILNE, DALEJ PO ID);
+K) ?FILTER[DONE]=0, ?FILTER[TITLE]=... I ?SORT=... Z ADRESU (REQUEST_QUERY).
 K) SHOW (/API/TASKS/{ID}) ODDAJE DOMYSLNEMU IDX.
 K) ================================================================
 PODPROGRAM : ( )=TIX(M(), A, R)
@@ -19,6 +20,7 @@ X = U
 ( )=DBQ(M())
 ( )=DBW(MTUI, EQ, X)
 ( )=DBO(MTDN, ASC)
+( )=DBR(M())
 (*L, N) = DBG(0, 127)
 ( )=HDR(200)
 ( )=JLS(M(), *L, N)

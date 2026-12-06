@@ -19,6 +19,9 @@ case "${1:-list}" in
     migrate)        run MIGRATE ;;
     migrate:fresh)  run MIGRATE:FRESH ;;
     route:list)     run ROUTE:LIST ;;
+    down)           run DOWN ;;
+    up)             run UP ;;
+    about)          run ABOUT ;;
     build)          make -s build ;;
     *:*)            # komenda aplikacji (console.sako): bajty jak treść żądania HTTP
         make -s build >/dev/null
@@ -38,6 +41,9 @@ Available commands:
   migrate        Run the database migrations (na bębnie)
   migrate:fresh  Drop all tables and re-run all migrations
   route:list     List all registered routes
+  down           Put the application into maintenance mode (503)
+  up             Bring the application out of maintenance mode
+  about          Display basic information about your application
   app:*          Komendy aplikacji z console.sako (np. app:report [id])
 EOF
         ;;

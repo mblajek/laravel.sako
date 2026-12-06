@@ -22,10 +22,12 @@ PISZ NA BEBEN OD 11 : ONE
 K) ARG: K-TY ARGUMENT KOMENDY JAKO LICZBA CALKOWITA (0 GDY BRAK)
 PODPROGRAM : ARG(K)
 CALKOWITE : ARG, K, B, N, I, C, J, V, IN
-BLOK (127) : B
+BLOK (511) : B
 CZYTAJ Z BEBNA OD 1024 : *B
 CZYTAJ Z BEBNA OD 82 : N
-J = 0
+GDY N > 511 : 11, INACZEJ 12
+11) N = 511
+12) J = 0
 IN = 0
 V = 0
 I = 0
@@ -46,4 +48,92 @@ J = J + 1
 6) I = I + 1
 SKOCZ DO 1
 8) ARG() = V
+WROC
+K) ABOUT: SAKOSAN ABOUT -- JAK PHP ARTISAN ABOUT
+PODPROGRAM : ( )=ABT(X)
+CALKOWITE : X, CNT, DN, I, W, USED, TB
+BLOK (20) : TB
+TB(=I) = 0
+USED = 0
+I = 0
+1) CZYTAJ Z BEBNA OD 8192+64◊I : W
+GDY W = 0 : 4, INACZEJ 2
+2) USED = USED + 1
+GDY W > 0 : 3, INACZEJ 4
+3) GDY W > 20 : 4, INACZEJ 31
+31) TB(W) = TB(W) + 1
+4) I = I + 1
+GDY I > 895 : 5, INACZEJ 1
+5) CZYTAJ Z BEBNA OD 1 : CNT
+CZYTAJ Z BEBNA OD 9 : DN
+LINIA
+SPACJA 2
+TEKST
+Environment ..................................................................
+LINIA
+SPACJA 2
+TEKST
+Application Name ................................................ Laravel SAKO
+LINIA
+SPACJA 2
+TEKST
+Laravel SAKO Version ..................................................... 1.0
+LINIA
+SPACJA 2
+TEKST
+Language ............................................. SAKO, ZAM-41 dialect (1962)
+LINIA
+SPACJA 2
+TEKST
+Interpreter ......................................................... sako.rs
+LINIA
+SPACJA 2
+TEKST
+Maintenance Mode ..............................................................
+GDY DN = 1 : 6, INACZEJ 7
+6) SPACJA 1
+TEKST
+ON
+SKOCZ DO 8
+7) SPACJA 1
+TEKST
+OFF
+8) LINIA
+SPACJA 2
+TEKST
+Requests Served .....................................................
+DRUKUJ (8) : CNT
+LINIA 2
+SPACJA 2
+TEKST
+Drum .........................................................................
+LINIA
+SPACJA 2
+TEKST
+Size ................................................................ 65536 words
+LINIA
+SPACJA 2
+TEKST
+Rows ............................................................ 896 x 64 words
+LINIA
+SPACJA 2
+TEKST
+Used Rows ...........................................................
+DRUKUJ (8) : USED
+LINIA
+*) GDY TB(I) > 0 : 10, INACZEJ 11
+10) SPACJA 2
+TEKST
+Table
+DRUKUJ (2) : I
+SPACJA 1
+TEKST
+..................................................
+DRUKUJ (6) : TB(I)
+SPACJA 1
+TEKST
+objects
+LINIA
+11) POWTORZ : I=1(1)20
+LINIA
 WROC

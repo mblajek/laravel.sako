@@ -5,13 +5,15 @@ K) KONTROLERY Z FRAMEWORKA: IDX (INDEX, SHOW), STO, UPD, DST, LOG, OUT,
 K) WHO, PWC; Z APLIKACJI: TIX, TST, UWT (USER Z ZADANIAMI). BRAMKI: PUB (KAZDY), ATH (ZALOGOWANY),
 K) SLF (ON SAM); Z APLIKACJI: TOW (MOJE ZADANIE), ISA (ADMIN).
 K) ================================================================
-CALKOWITE : TSK(), LGN(), LGO(), CUR(), PWD(), PUB(), ATH(), SLF(), TOW(), ISA()
+CALKOWITE : TSK(), LGN(), LGO(), CUR(), PWD(), PUB(), ATH(), SLF(), TOW(), ISA(), ADM()
 ( )=APP(POST,   LGN(), LOG(), PUB())
 ( )=APP(POST,   LGO(), OUT(), ATH())
 ( )=APP(GET,    CUR(), UWT(), ATH())
 ( )=APP(PUT,    PWD(), PWC(), ATH())
 ( )=APP(POST,   USR(), STO(), PUB())
-( )=APP(GET,    USR(), IDX(), ISA())
+( )=APP(GET,    USR(), UIX(), ISA())
+( )=APP(POST,   ADM(), AST(), ISA())
+( )=APP(DELETE, ADM(), ADX(), ISA())
 ( )=APP(PATCH,  USR(), UPD(), SLF())
 ( )=APP(DELETE, USR(), DST(), SLF())
 ( )=APP(GET,    TSK(), TIX(), TOW())
