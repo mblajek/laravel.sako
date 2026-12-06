@@ -1,54 +1,49 @@
 K) ================================================================
-K) USERCONTROLLER@INDEX (TYLKO ADMIN): FILTRY, SORTOWANIE I STRONY Z
-K) FRAMEWORKA, KAZDY UZYTKOWNIK Z "ADMIN_ID" (ID WIERSZA ADMINS ALBO NULL).
+K) USERCONTROLLER@INDEX (TYLKO ADMIN):
+K)   USER::WITH('ADMIN')->WITHCOUNT('TASKS')->PAGINATE()
+K) FILTRY, SORTOWANIE (TEZ ?SORT=-TASKS_COUNT) I STRONY Z FRAMEWORKA. KAZDY
+K) UZYTKOWNIK Z "ADMIN_ID" (ID WIERSZA ADMINS ALBO NULL) I "TASKS_COUNT".
+K) ADMINA DOCIAGA WITH_ADMIN DLA CALEJ STRONY NARAZ (EAGER LOADING), A
 K) USER_WITH_ADMIN TO WYPISYWACZ PODSTAWIANY DO PAGINATE PRZEZ NAZWE.
 K) ================================================================
 PODPROGRAM : ( )=UIX(M(), A, R)
-CALKOWITE : M(), A, R
+CALKOWITE : MTUI
+MTUI = 4
+CALKOWITE : M(), A, R, TSK()
 GDY A > 0 : 9, INACZEJ 1
 1) ( )=DBQ(M())
+( )=WCN(TSK(), MTUI)
 ( )=DBR(M())
 ( )=HDR(200)
-( )=PAG(M(), UAD())
+( )=PAG(M(), UAD(), WAD())
 WROC
 9) ( )=IDX(M(), A, R)
 WROC
-PODPROGRAM : ( )=UAD(M(), A)
+PODPROGRAM : ( )=WAD(*L, N)
 CALKOWITE : MAUI
 MAUI = 1
-CALKOWITE : M(), A, ADM(), ID, B, AID
-CZYTAJ Z BEBNA OD A+2 : ID
-(B) = HON(ADM(), MAUI, ID)
+CALKOWITE : L, N, ADM()
+STRUKTURA (127) : L
+( )=LHO(ADM(), MAUI, *L, N)
+WROC
+PODPROGRAM : ( )=UAD(M(), A)
+CALKOWITE : M(), A, B, AID, C
+(B) = WZI(A)
+(C) = ILE(A)
 ( )=JOO(M(), A)
 TEKST
 ,"admin_id":
 GDY B > 0 : 1, INACZEJ 2
 1) CZYTAJ Z BEBNA OD B+2 : AID
-DRUKUJ (1) : AID
+( )=PDG(AID, 1)
 SKOCZ DO 3
 2) TEKST
 null
 3) TEKST
-}
-WROC
-K) ================================================================
-K) ADMINCONTROLLER@STORE: POST /API/ADMINS {"USER_ID": N}
-K) UZYTKOWNIK MUSI ISTNIEC (REGULA EXISTS), UNIQUE SPRAWDZA JUZ WALIDACJA.
-K) ================================================================
-PODPROGRAM : ( )=AST(M(), A, R)
-CALKOWITE : MAUI
-MAUI = 1
-CALKOWITE : M(), A, R, USR(), U, OFF, BA
-(OFF) = FOF(M(), MAUI)
-CZYTAJ Z BEBNA OD R+OFF : U
-(BA) = FND(USR(), U)
-GDY BA > 0 : 1, INACZEJ 2
-1) ( )=STO(M(), A, R)
-WROC
-2) ( )=HDR(422)
+,"tasks_count":
+( )=PDG(C, 1)
 TEKST
-{"message":"The selected user id is invalid.","errors":{"user_id":["The selected user id is invalid."]}}
-LINIA
+}
 WROC
 K) ================================================================
 K) ADMINCONTROLLER@DESTROY: DELETE /API/ADMINS/{ID}; SWOJEGO ADMINA NIE ODBIERZESZ
