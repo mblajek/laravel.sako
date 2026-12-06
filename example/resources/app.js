@@ -1,6 +1,7 @@
-// Laravel SAKO, przykład: aplikacja „Zadania” na REST API w SAKO (bez zależności).
-// Walidację robi backend: formularze nie mają reguł przeglądarki, a błędy 422 pokazujemy
-// przy polach. Token z POST /api/login trzymamy w localStorage (Authorization: Bearer).
+// Laravel SAKO example: a "Tasks" app on a REST API written in SAKO (no dependencies).
+// Validation happens in the backend: forms have no browser rules, and 422 errors are shown
+// next to the fields. The token from POST /api/login lives in localStorage (Authorization: Bearer).
+// Every screen has its own URL: /app, /app?done=0, /app/users?sort=-tasks_count&page=2, /app/users/5.
 'use strict';
 const root = document.getElementById('app');
 const store = {
@@ -8,24 +9,24 @@ const store = {
   set: (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch {} },
 };
 const state = {
-  token: store.get('sako-token'), me: null, tasks: [], view: 'tasks', filter: store.get('sako-filter') || 'all',
+  token: store.get('sako-token'), me: null, tasks: [], view: 'tasks', filter: 'all',
   editing: null, authTab: 'login', userId: null, user: null,
   users: { rows: [], meta: null, sort: '-created_at', page: 1, filter: { name: '', email: '' } },
 };
 
 async function api(path, method = 'GET', body) {
   const headers = state.token ? { Authorization: 'Bearer ' + state.token } : {};
-  // Tekst to parametry zapytania w treści (metoda QUERY), obiekt idzie jako JSON.
+  // A string is a query string in the body (QUERY method), an object goes as JSON.
   const form = typeof body === 'string';
   if (body != null) headers['Content-Type'] = form ? 'application/x-www-form-urlencoded' : 'application/json';
   const r = await fetch('/api/' + path, { method, headers, body: form ? body : body && JSON.stringify(body) });
   const json = r.status === 204 ? null : await r.json().catch(() => null);
   if (r.status === 401 && state.token) { state.token = null; store.set('sako-token', null); }
-  if (!r.ok) throw Object.assign(new Error(json?.message ?? 'Błąd ' + r.status), { status: r.status, errors: json?.errors });
+  if (!r.ok) throw Object.assign(new Error(json?.message ?? 'Error ' + r.status), { status: r.status, errors: json?.errors });
   return json;
 }
 
-// --- małe narzędzia DOM ---
+// --- small DOM helpers ---
 function h(tag, attrs = {}, ...kids) {
   const el = document.createElement(tag);
   for (const [k, v] of Object.entries(attrs)) {
@@ -46,13 +47,13 @@ function toast(msg) {
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => t.remove(), 3500);
 }
-const hours = n => (Math.round(n * 100) / 100).toString().replace('.', ',') + ' h';
-const plural = (n, one, few, many) => n === 1 ? one : (n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 10 || n % 100 >= 20) ? few : many);
-const when = iso => iso ? new Date(iso).toLocaleString('pl-PL', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '—';
-// Liczbę wysyłamy jako liczbę, a wszystko inne tak, jak wpisano: niech oceni backend.
+const hours = n => Math.round(n * 100) / 100 + ' h';
+const count = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
+const when = iso => iso ? new Date(iso).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '—';
+// Numbers go as numbers and everything else as typed: let the backend judge it.
 const num = v => { const t = String(v ?? '').trim().replace(',', '.'); return t !== '' && !isNaN(t) ? Number(t) : t; };
 
-// Błędy 422 przy polach formularza (errors z Laravela), reszta w komunikacie.
+// 422 errors next to the form fields (Laravel's errors), anything else as a toast.
 function showErrors(form, e) {
   form.querySelectorAll('.field-err').forEach(x => x.remove());
   form.querySelectorAll('[aria-invalid]').forEach(x => x.removeAttribute('aria-invalid'));
@@ -67,8 +68,45 @@ function showErrors(form, e) {
   if (!placed) toast(e.message);
 }
 
-// --- dane ---
-// Lista użytkowników idzie nową metodą HTTP QUERY: GET z parametrami w treści JSON.
+// --- URLs: the address bar holds the screen and its filters ---
+function usersUrl() {
+  const u = state.users, q = new URLSearchParams();
+  if (u.sort !== '-created_at') q.set('sort', u.sort);
+  if (u.page > 1) q.set('page', u.page);
+  for (const [k, v] of Object.entries(u.filter)) if (v) q.set(k, v);
+  return '/app/users' + (q.size ? '?' + q : '');
+}
+function tasksUrl() {
+  return '/app' + (state.filter === 'all' ? '' : '?done=' + (state.filter === 'done' ? 1 : 0));
+}
+function fromUrl() {
+  const path = location.pathname.replace(/\/+$/, ''), q = new URLSearchParams(location.search);
+  const user = path.match(/^\/app\/users\/(\d+)$/);
+  if (user) { state.view = 'user'; state.userId = Number(user[1]); }
+  else if (path === '/app/users') {
+    state.view = 'users';
+    state.users.sort = q.get('sort') || '-created_at';
+    state.users.page = Number(q.get('page')) || 1;
+    state.users.filter = { name: q.get('name') || '', email: q.get('email') || '' };
+  } else {
+    state.view = 'tasks';
+    state.filter = q.get('done') === '1' ? 'done' : q.get('done') === '0' ? 'open' : 'all';
+  }
+}
+// Navigation inside the app: new history entry (or replace it while typing in a filter).
+function go(url, replace = false) {
+  if (url !== location.pathname + location.search) history[replace ? 'replaceState' : 'pushState'](null, '', url);
+  fromUrl();
+  return act(Promise.resolve());
+}
+const link = (href, attrs, ...kids) => h('a', { ...attrs, href, onclick: e => {
+  if (e.metaKey || e.ctrlKey || e.shiftKey || e.button) return;
+  e.preventDefault(); go(href);
+} }, ...kids);
+window.addEventListener('popstate', () => { fromUrl(); act(Promise.resolve()); });
+
+// --- data ---
+// The user list uses the new HTTP QUERY method: a GET with the parameters in a JSON body.
 function usersQuery() {
   const u = state.users, filter = {};
   for (const [k, v] of Object.entries(u.filter)) if (v) filter[k] = v;
@@ -84,7 +122,7 @@ async function load() {
   const [{ data: me }, { data: tasks }] = await Promise.all([api('user'), api('tasks' + filter)]);
   state.me = me;
   state.tasks = tasks;
-  if (!me.admin) state.view = 'tasks';
+  if (!me.admin && state.view !== 'tasks') { history.replaceState(null, '', '/app'); fromUrl(); }
   if (state.view === 'users') await loadUsers();
   if (state.view === 'user') state.user = (await api('users/' + state.userId)).data;
 }
@@ -92,11 +130,12 @@ async function act(promise, ok, form) {
   try { await promise; if (ok) toast(ok); await load(); render(); }
   catch (e) {
     if (e.status === 401 || e.status === 503) return boot(e);
+    if (e.status === 404 && state.view === 'user') { toast(e.message); return go('/app/users', true); }
     if (form && e.errors) showErrors(form, e); else toast(e.message);
   }
 }
 
-// --- widoki ---
+// --- views ---
 function authView() {
   const login = state.authTab === 'login';
   const submit = async e => {
@@ -111,28 +150,28 @@ function authView() {
   };
   const tab = (id, text) => h('button', { type: 'button', role: 'tab', 'aria-selected': String(state.authTab === id), onclick: () => { state.authTab = id; render(); } }, text);
   return h('div', { class: 'auth' },
-    h('span', { class: 'brand' }, 'LARAVEL SAKO'),
-    h('p', { class: 'tag' }, 'Zadania na bębnie magnetycznym ZAM-41'),
+    h('a', { class: 'brand', href: '/' }, 'LARAVEL SAKO'),
+    h('p', { class: 'tag' }, 'Tasks on the ZAM-41 magnetic drum'),
     h('div', { class: 'card' },
-      h('div', { class: 'tabs', role: 'tablist' }, tab('login', 'Logowanie'), tab('register', 'Nowe konto')),
+      h('div', { class: 'tabs', role: 'tablist' }, tab('login', 'Sign in'), tab('register', 'Create account')),
       h('form', { class: 'stack', onsubmit: submit, novalidate: true },
-        !login && h('label', {}, 'Imię', h('input', { name: 'name', autocomplete: 'name' })),
+        !login && h('label', {}, 'Name', h('input', { name: 'name', autocomplete: 'name' })),
         h('label', {}, 'Email', h('input', { name: 'email', autocomplete: 'email' })),
-        h('label', {}, 'Hasło', h('input', { name: 'password', type: 'password', autocomplete: login ? 'current-password' : 'new-password' })),
-        h('button', { class: 'btn primary' }, login ? 'Zaloguj' : 'Załóż konto i zaloguj')),
-      h('p', { class: 'hint' }, 'Walidacja jest tylko po stronie serwera, w SAKO. Spróbuj wysłać pusty formularz.')));
+        h('label', {}, 'Password', h('input', { name: 'password', type: 'password', autocomplete: login ? 'current-password' : 'new-password' })),
+        h('button', { class: 'btn primary' }, login ? 'Sign in' : 'Create account and sign in')),
+      h('p', { class: 'hint' }, 'Validation runs on the server only, in SAKO. Try sending an empty form.')));
 }
 
 function bar() {
   const current = state.view === 'user' ? 'users' : state.view;
-  const nav = (id, text) => h('button', { 'aria-current': current === id ? 'page' : null, onclick: () => { state.view = id; act(Promise.resolve()); } }, text);
+  const nav = (id, href, text) => link(href, { class: 'nav-link', 'aria-current': current === id ? 'page' : null }, text);
   return h('header', { class: 'bar' }, h('div', { class: 'bar-in' },
-    h('a', { class: 'brand', href: '#' }, 'LARAVEL SAKO', h('small', {}, 'ZAM-41')),
-    state.me.admin && h('nav', { class: 'nav' }, nav('tasks', 'Zadania'), nav('users', 'Użytkownicy')),
+    h('a', { class: 'brand', href: '/' }, 'LARAVEL SAKO', h('small', {}, 'ZAM-41')),
+    state.me.admin && h('nav', { class: 'nav' }, nav('tasks', tasksUrl(), 'Tasks'), nav('users', usersUrl(), 'Users')),
     h('div', { class: 'who' },
       h('b', {}, state.me.name), state.me.admin && h('span', { class: 'badge' }, 'admin'),
-      h('button', { class: 'btn ghost small', onclick: passwordDialog }, 'Hasło'),
-      h('button', { class: 'btn small', onclick: logout }, 'Wyloguj'))));
+      h('button', { class: 'btn ghost small', onclick: passwordDialog }, 'Password'),
+      h('button', { class: 'btn small', onclick: logout }, 'Sign out'))));
 }
 
 function tasksView() {
@@ -141,32 +180,35 @@ function tasksView() {
   const open = all.length - done;
   const left = all.filter(t => !t.done).reduce((s, t) => s + t.hours, 0);
 
-  const desc = h('textarea', { name: 'description', placeholder: 'Opis (opcjonalnie, do 400 znaków)', hidden: true });
+  const desc = h('textarea', { name: 'description', placeholder: 'Description (optional, up to 400 characters)', hidden: true });
   const addForm = h('form', { class: 'card new', novalidate: true, onsubmit: e => {
     e.preventDefault();
     const f = Object.fromEntries(new FormData(e.target));
-    act(api('tasks', 'POST', { title: f.title, hours: num(f.hours), description: f.description }), 'Dodano zadanie', e.target);
+    act(api('tasks', 'POST', { title: f.title, hours: num(f.hours), description: f.description }), 'Task added', e.target);
   } },
     h('div', { class: 'row' },
-      h('input', { name: 'title', placeholder: 'Co jest do zrobienia?', 'aria-label': 'Tytuł zadania' }),
-      h('input', { name: 'hours', inputmode: 'decimal', value: '1', 'aria-label': 'Godziny' }),
-      h('button', { class: 'btn primary' }, 'Dodaj')),
-    h('button', { type: 'button', class: 'btn ghost small', style: 'justify-self:start', onclick: e => { desc.hidden = !desc.hidden; e.target.textContent = desc.hidden ? '+ opis' : '− opis'; if (!desc.hidden) desc.focus(); } }, '+ opis'),
+      h('input', { name: 'title', placeholder: 'What needs doing?', 'aria-label': 'Task title' }),
+      h('input', { name: 'hours', inputmode: 'decimal', value: '1', 'aria-label': 'Hours' }),
+      h('button', { class: 'btn primary' }, 'Add')),
+    h('button', { type: 'button', class: 'btn ghost small', style: 'justify-self:start', onclick: e => { desc.hidden = !desc.hidden; e.target.textContent = desc.hidden ? '+ description' : '− description'; if (!desc.hidden) desc.focus(); } }, '+ description'),
     desc);
 
-  const filter = (id, text, n) => h('button', { 'aria-pressed': String(state.filter === id), onclick: () => { state.filter = id; store.set('sako-filter', id); act(Promise.resolve()); } }, `${text} ${n}`);
+  const filter = (id, text, n) => {
+    const href = '/app' + (id === 'all' ? '' : '?done=' + (id === 'done' ? 1 : 0));
+    return link(href, { class: 'pill', 'aria-current': state.filter === id ? 'true' : null }, `${text} ${n}`);
+  };
   return [
-    h('h1', {}, 'Moje zadania'),
-    h('p', { class: 'sub' }, `Witaj, ${state.me.name}. Filtry liczy backend: GET /api/tasks?filter[done]=0`),
+    h('h1', {}, 'My tasks'),
+    h('p', { class: 'sub' }, `Hello, ${state.me.name}. The backend does the filtering: GET /api/tasks?filter[done]=0`),
     h('div', { class: 'stats' },
-      h('div', { class: 'card stat' }, h('b', {}, open), h('span', {}, plural(open, 'otwarte', 'otwarte', 'otwartych'))),
-      h('div', { class: 'card stat' }, h('b', {}, done), h('span', {}, plural(done, 'zrobione', 'zrobione', 'zrobionych'))),
-      h('div', { class: 'card stat' }, h('b', {}, hours(left)), h('span', {}, 'do przerobienia'))),
+      h('div', { class: 'card stat' }, h('b', {}, open), h('span', {}, 'open')),
+      h('div', { class: 'card stat' }, h('b', {}, done), h('span', {}, 'done')),
+      h('div', { class: 'card stat' }, h('b', {}, hours(left)), h('span', {}, 'still to do'))),
     addForm,
-    h('div', { class: 'filters' }, filter('all', 'Wszystkie', all.length), filter('open', 'Do zrobienia', open), filter('done', 'Zrobione', done)),
+    h('div', { class: 'filters' }, filter('all', 'All', all.length), filter('open', 'Open', open), filter('done', 'Done', done)),
     state.tasks.length
       ? h('ul', { class: 'tasks' }, state.tasks.map(taskItem))
-      : h('div', { class: 'card empty' }, all.length ? 'Nic tu nie ma przy tym filtrze.' : 'Brak zadań. Dodaj pierwsze powyżej.'),
+      : h('div', { class: 'card empty' }, all.length ? 'Nothing here with this filter.' : 'No tasks yet. Add the first one above.'),
   ];
 }
 
@@ -176,74 +218,74 @@ function taskItem(t) {
       e.preventDefault();
       const f = Object.fromEntries(new FormData(e.target));
       act(api('tasks/' + t.id, 'PATCH', { title: f.title, hours: num(f.hours), description: f.description })
-        .then(() => { state.editing = null; }), 'Zapisano', e.target);
+        .then(() => { state.editing = null; }), 'Saved', e.target);
     } },
       h('div', { class: 'row' },
-        h('input', { name: 'title', value: t.title, 'aria-label': 'Tytuł' }),
-        h('input', { name: 'hours', inputmode: 'decimal', value: String(t.hours).replace('.', ','), 'aria-label': 'Godziny' })),
-      h('textarea', { name: 'description', placeholder: 'Opis', value: t.description }),
+        h('input', { name: 'title', value: t.title, 'aria-label': 'Title' }),
+        h('input', { name: 'hours', inputmode: 'decimal', value: String(t.hours), 'aria-label': 'Hours' })),
+      h('textarea', { name: 'description', placeholder: 'Description', value: t.description }),
       h('div', { class: 'actions' },
-        h('button', { type: 'button', class: 'btn ghost', onclick: () => { state.editing = null; render(); } }, 'Anuluj'),
-        h('button', { class: 'btn primary' }, 'Zapisz'))));
+        h('button', { type: 'button', class: 'btn ghost', onclick: () => { state.editing = null; render(); } }, 'Cancel'),
+        h('button', { class: 'btn primary' }, 'Save'))));
   }
   let confirmDel = false;
   const del = h('button', { class: 'btn ghost small danger', onclick: () => {
-    if (!confirmDel) { confirmDel = true; del.textContent = 'Na pewno?'; setTimeout(() => { confirmDel = false; del.textContent = 'Usuń'; }, 2500); return; }
-    act(api('tasks/' + t.id, 'DELETE'), 'Usunięto');
-  } }, 'Usuń');
+    if (!confirmDel) { confirmDel = true; del.textContent = 'Sure?'; setTimeout(() => { confirmDel = false; del.textContent = 'Delete'; }, 2500); return; }
+    act(api('tasks/' + t.id, 'DELETE'), 'Deleted');
+  } }, 'Delete');
   return h('li', { class: 'card task' + (t.done ? ' done' : '') },
-    h('input', { type: 'checkbox', checked: !!t.done, 'aria-label': 'Zrobione', onchange: e => act(api('tasks/' + t.id, 'PATCH', { done: e.target.checked })) }),
+    h('input', { type: 'checkbox', checked: !!t.done, 'aria-label': 'Done', onchange: e => act(api('tasks/' + t.id, 'PATCH', { done: e.target.checked })) }),
     h('span', { class: 'title' }, t.title),
     h('div', { class: 'side' },
       h('span', { class: 'chip' }, hours(t.hours)),
-      h('button', { class: 'btn ghost small', onclick: () => { state.editing = t.id; render(); } }, 'Edytuj'),
+      h('button', { class: 'btn ghost small', onclick: () => { state.editing = t.id; render(); } }, 'Edit'),
       del),
     t.description && h('p', { class: 'desc' }, t.description),
-    h('p', { class: 'meta' }, `dodano ${when(t.created_at)}` + (t.updated_at !== t.created_at ? ` · zmieniono ${when(t.updated_at)}` : '')));
+    h('p', { class: 'meta' }, `added ${when(t.created_at)}` + (t.updated_at !== t.created_at ? ` · changed ${when(t.updated_at)}` : '')));
 }
 
 function usersView() {
   const u = state.users, m = u.meta;
-  const sortBy = field => { u.sort = u.sort === field ? '-' + field : field; u.page = 1; act(Promise.resolve()); };
+  const sortBy = field => { u.sort = u.sort === field ? '-' + field : field; u.page = 1; go(usersUrl()); };
   const th = (field, text) => {
     const dir = u.sort === field ? 'ascending' : u.sort === '-' + field ? 'descending' : 'none';
     return h('th', { 'aria-sort': dir }, h('button', { class: 'sort', onclick: () => sortBy(field) }, text, h('span', { class: 'arrow' }, dir === 'ascending' ? '▲' : dir === 'descending' ? '▼' : '↕')));
   };
   let timer;
-  const filterInput = field => h('input', { value: u.filter[field], placeholder: 'filtruj…', 'aria-label': `Filtr ${field}`, oninput: e => {
+  const filterInput = field => h('input', { value: u.filter[field], placeholder: 'filter…', 'aria-label': `Filter ${field}`, oninput: e => {
     u.filter[field] = e.target.value; u.page = 1;
     clearTimeout(timer);
     timer = setTimeout(async () => {
       const pos = e.target.selectionStart;
-      await act(Promise.resolve());
-      const again = document.querySelector(`[aria-label="Filtr ${field}"]`);
+      await go(usersUrl(), true);
+      const again = document.querySelector(`[aria-label="Filter ${field}"]`);
       if (again) { again.focus(); again.setSelectionRange(pos, pos); }
     }, 350);
   } });
-  const open = row => { state.view = 'user'; state.userId = row.id; act(Promise.resolve()); };
+  const open = row => go('/app/users/' + row.id);
   return [
-    h('h1', {}, 'Użytkownicy'),
-    h('p', { class: 'sub' }, 'Sortowanie, filtry, liczbę zadań (withCount) i strony liczy backend: ',
-      h('code', {}, 'QUERY /api/users'), ' z treścią ', h('code', {}, JSON.stringify(usersQuery()))),
+    h('h1', {}, 'Users'),
+    h('p', { class: 'sub' }, 'Sorting, filters, task counts (withCount) and pages come from the backend: ',
+      h('code', {}, 'QUERY /api/users'), ' with the body ', h('code', {}, JSON.stringify(usersQuery()))),
     h('div', { class: 'card table-wrap' }, h('table', {},
       h('thead', {},
-        h('tr', {}, th('id', 'id'), th('name', 'Imię'), th('email', 'Email'), th('tasks_count', 'Zadania'), th('created_at', 'Utworzono'), h('th', {}, 'Rola')),
+        h('tr', {}, th('id', 'id'), th('name', 'Name'), th('email', 'Email'), th('tasks_count', 'Tasks'), th('created_at', 'Created'), h('th', {}, 'Role')),
         h('tr', { class: 'filters-row' }, h('td'), h('td', {}, filterInput('name')), h('td', {}, filterInput('email')), h('td'), h('td'), h('td'))),
       h('tbody', {}, u.rows.length ? u.rows.map(r => h('tr', { class: 'click', onclick: () => open(r) },
         h('td', { class: 'mono' }, r.id),
-        h('td', {}, h('button', { class: 'link', onclick: e => { e.stopPropagation(); open(r); } }, r.name)),
+        h('td', {}, link('/app/users/' + r.id, { class: 'link', onclick: e => e.stopPropagation() }, r.name)),
         h('td', {}, r.email), h('td', { class: 'mono num' }, r.tasks_count), h('td', { class: 'mono' }, when(r.created_at)),
         h('td', {}, r.admin_id != null ? h('span', { class: 'badge' }, 'admin') : h('span', { class: 'muted' }, '—'))))
-        : h('tr', {}, h('td', { colspan: 6, class: 'empty' }, 'Nikt nie pasuje do filtrów.'))))),
+        : h('tr', {}, h('td', { colspan: 6, class: 'empty' }, 'Nobody matches the filters.'))))),
     m && h('div', { class: 'pager' },
-      h('button', { class: 'btn small', disabled: m.current_page <= 1, onclick: () => { u.page--; act(Promise.resolve()); } }, '← Poprzednia'),
-      h('span', {}, `Strona ${m.current_page} z ${m.last_page} · ${m.total} ${plural(m.total, 'osoba', 'osoby', 'osób')}`),
-      h('button', { class: 'btn small', disabled: m.current_page >= m.last_page, onclick: () => { u.page++; act(Promise.resolve()); } }, 'Następna →')),
+      h('button', { class: 'btn small', disabled: m.current_page <= 1, onclick: () => { u.page--; go(usersUrl()); } }, '← Previous'),
+      h('span', {}, `Page ${m.current_page} of ${m.last_page} · ${count(m.total, 'user')}`),
+      h('button', { class: 'btn small', disabled: m.current_page >= m.last_page, onclick: () => { u.page++; go(usersUrl()); } }, 'Next →')),
   ];
 }
 
-// Ekran edycji użytkownika (admin), układ jak strona profilu w Jetstreamie:
-// po lewej tytuł i opis sekcji, po prawej karta z formularzem i stopką z przyciskiem.
+// The user page (admins), laid out like Jetstream's profile page:
+// section title and description on the left, a card with the form and a footer button on the right.
 function userView() {
   const u = state.user, self = u.id === state.me.id, isAdmin = u.admin_id != null;
   const section = (title, desc, ...card) => h('section', { class: 'section' },
@@ -253,30 +295,30 @@ function userView() {
   const profile = h('form', { novalidate: true, onsubmit: e => {
     e.preventDefault();
     const f = Object.fromEntries(new FormData(e.target));
-    act(api('users/' + u.id, 'PATCH', { name: f.name, email: f.email }), 'Zapisano', e.target);
+    act(api('users/' + u.id, 'PATCH', { name: f.name, email: f.email }), 'Saved', e.target);
   } },
     h('div', { class: 'card-body stack' },
-      h('label', {}, 'Imię', h('input', { name: 'name', value: u.name, autocomplete: 'off' })),
+      h('label', {}, 'Name', h('input', { name: 'name', value: u.name, autocomplete: 'off' })),
       h('label', {}, 'Email', h('input', { name: 'email', value: u.email, autocomplete: 'off' }))),
-    foot(h('button', { class: 'btn primary' }, 'Zapisz')));
+    foot(h('button', { class: 'btn primary' }, 'Save')));
   const pass = h('form', { novalidate: true, onsubmit: e => {
     e.preventDefault();
     const form = e.target;
-    act(api('users/' + u.id, 'PATCH', { password: form.elements.password.value }).then(() => form.reset()), 'Hasło ustawione', form);
+    act(api('users/' + u.id, 'PATCH', { password: form.elements.password.value }).then(() => form.reset()), 'Password set', form);
   } },
     h('div', { class: 'card-body stack' },
-      h('label', {}, 'Nowe hasło', h('input', { name: 'password', type: 'password', autocomplete: 'new-password' }))),
-    foot(h('button', { class: 'btn' }, 'Ustaw hasło')));
-  const remove = () => confirmDialog(`Usunąć ${u.name}?`,
-    `Razem z kontem znikną ${u.tasks_count} ${plural(u.tasks_count, 'zadanie', 'zadania', 'zadań')} (UserController@destroy usuwa je jawnie) i sesje (cascadeOnDelete).`,
-    'Usuń konto', async () => {
+      h('label', {}, 'New password', h('input', { name: 'password', type: 'password', autocomplete: 'new-password' }))),
+    foot(h('button', { class: 'btn' }, 'Set password')));
+  const remove = () => confirmDialog(`Delete ${u.name}?`,
+    `Their ${count(u.tasks_count, 'task')} (deleted explicitly by UserController@destroy) and sessions (cascadeOnDelete) go with the account.`,
+    'Delete account', async () => {
       await api('users/' + u.id, 'DELETE');
       if (self) { state.token = null; state.me = null; store.set('sako-token', null); render(); return; }
-      state.view = 'users'; toast(`Usunięto ${u.name}`); await load(); render();
+      toast(`Deleted ${u.name}`); await go('/app/users', true);
     });
   const initials = u.name.split(/\s+/).map(w => w[0]).join('').slice(0, 2).toUpperCase();
   return [
-    h('button', { class: 'btn ghost small back', onclick: () => { state.view = 'users'; act(Promise.resolve()); } }, '← Użytkownicy'),
+    link('/app/users', { class: 'btn ghost small back' }, '← Users'),
     h('header', { class: 'profile-head' },
       h('div', { class: 'avatar', 'aria-hidden': 'true' }, initials),
       h('div', {},
@@ -284,26 +326,26 @@ function userView() {
         h('p', { class: 'sub' }, u.email)),
       h('dl', { class: 'facts' },
         h('div', {}, h('dt', {}, 'id'), h('dd', {}, u.id)),
-        h('div', {}, h('dt', {}, 'zadania'), h('dd', {}, u.tasks_count)),
-        h('div', {}, h('dt', {}, 'konto od'), h('dd', {}, when(u.created_at))),
-        h('div', {}, h('dt', {}, 'zmieniono'), h('dd', {}, when(u.updated_at))))),
-    section('Profil', 'Imię i adres e-mail. Email musi być unikalny (reguła unique, bez wielkości liter).', profile),
-    section('Rola', 'Administrator widzi listę użytkowników i może ich edytować. POST /api/admins albo DELETE /api/admins/{id}.',
+        h('div', {}, h('dt', {}, 'tasks'), h('dd', {}, u.tasks_count)),
+        h('div', {}, h('dt', {}, 'member since'), h('dd', {}, when(u.created_at))),
+        h('div', {}, h('dt', {}, 'updated'), h('dd', {}, when(u.updated_at))))),
+    section('Profile', 'Name and email address. The email must be unique (the unique rule, case-insensitive).', profile),
+    section('Role', 'Admins see the user list and can edit users. POST /api/admins or DELETE /api/admins/{id}.',
       h('div', { class: 'card-body' },
         h('label', { class: 'switch' },
           h('input', { type: 'checkbox', checked: isAdmin, onchange: e => act(
             e.target.checked ? api('admins', 'POST', { user_id: u.id }) : api('admins/' + u.admin_id, 'DELETE'),
-            e.target.checked ? `${u.name} jest adminem` : `${u.name} nie jest już adminem`) }),
+            e.target.checked ? `${u.name} is now an admin` : `${u.name} is no longer an admin`) }),
           h('span', {}, 'Administrator')),
-        self && h('p', { class: 'note' }, 'Swojej roli nie odbierzesz: backend odpowie 422.'))),
-    section('Hasło', 'Admin ustawia hasło bez podawania starego (UserPolicy). Każdy zmienia swoje w oknie „Hasło” na pasku.', pass),
-    section('Usunięcie konta', 'DELETE /api/users/' + u.id + '. Zadania usuwa jawnie UserController@destroy (ich klucz obcy ma restrictOnDelete), sesje mają cascadeOnDelete, a rola admina blokuje usunięcie.',
+        self && h('p', { class: 'note' }, 'You cannot revoke your own role: the backend answers 422.'))),
+    section('Password', 'An admin sets a password without the old one (UserPolicy). Everyone changes their own in the “Password” dialog in the top bar.', pass),
+    section('Delete account', 'DELETE /api/users/' + u.id + '. UserController@destroy deletes the tasks explicitly (their foreign key is restrictOnDelete), sessions are cascadeOnDelete, and the admin role blocks the delete.',
       h('div', { class: 'card-body' }, h('p', { class: 'note' }, isAdmin
-        ? 'Najpierw odbierz rolę admina: dopóki ją ma, usunięcia nie przepuści klucz obcy admins.user_id.'
+        ? 'Revoke the admin role first: while they have it, the admins.user_id foreign key stops the delete.'
         : u.tasks_count
-          ? `Konto zniknie na stałe razem z ${u.tasks_count} ${plural(u.tasks_count, 'zadaniem', 'zadaniami', 'zadaniami')} i sesjami.`
-          : 'Konto zniknie na stałe razem z sesjami. Zadań nie ma.')),
-      foot(h('button', { class: 'btn danger-fill', onclick: remove, disabled: isAdmin }, 'Usuń użytkownika'))),
+          ? `The account goes for good, together with ${count(u.tasks_count, 'task')} and its sessions.`
+          : 'The account goes for good, together with its sessions. There are no tasks.')),
+      foot(h('button', { class: 'btn danger-fill', onclick: remove, disabled: isAdmin }, 'Delete user'))),
   ];
 }
 
@@ -311,7 +353,7 @@ function confirmDialog(title, text, okText, onOk) {
   const err = h('p', { class: 'field-err' });
   const dlg = h('dialog', {}, h('h2', {}, title), h('p', { class: 'note' }, text), err,
     h('div', { class: 'actions' },
-      h('button', { type: 'button', class: 'btn ghost', onclick: () => dlg.close() }, 'Anuluj'),
+      h('button', { type: 'button', class: 'btn ghost', onclick: () => dlg.close() }, 'Cancel'),
       h('button', { type: 'button', class: 'btn danger-fill', onclick: async () => {
         try { await onOk(); dlg.close(); } catch (e) { err.textContent = e.message; }
       } }, okText)));
@@ -325,16 +367,16 @@ function passwordDialog() {
     e.preventDefault();
     try {
       await api('password', 'PUT', Object.fromEntries(new FormData(form)));
-      dlg.close(); toast('Hasło zmienione');
+      dlg.close(); toast('Password changed');
     } catch (e2) { showErrors(form, e2); }
   } },
-    h('label', {}, 'Obecne hasło', h('input', { name: 'old', type: 'password', autocomplete: 'current-password' })),
-    h('label', {}, 'Nowe hasło', h('input', { name: 'new', type: 'password', autocomplete: 'new-password' })),
-    h('label', {}, 'Powtórz nowe hasło', h('input', { name: 'repeat', type: 'password', autocomplete: 'new-password' })),
+    h('label', {}, 'Current password', h('input', { name: 'old', type: 'password', autocomplete: 'current-password' })),
+    h('label', {}, 'New password', h('input', { name: 'new', type: 'password', autocomplete: 'new-password' })),
+    h('label', {}, 'Repeat the new password', h('input', { name: 'repeat', type: 'password', autocomplete: 'new-password' })),
     h('div', { class: 'actions' },
-      h('button', { type: 'button', class: 'btn ghost', onclick: () => dlg.close() }, 'Anuluj'),
-      h('button', { class: 'btn primary' }, 'Zmień hasło')));
-  const dlg = h('dialog', {}, h('h2', {}, 'Zmiana hasła'), form);
+      h('button', { type: 'button', class: 'btn ghost', onclick: () => dlg.close() }, 'Cancel'),
+      h('button', { class: 'btn primary' }, 'Change password')));
+  const dlg = h('dialog', {}, h('h2', {}, 'Change password'), form);
   dlg.addEventListener('close', () => dlg.remove());
   document.body.append(dlg);
   dlg.showModal();
@@ -348,30 +390,31 @@ async function logout() {
 
 function maintenanceView() {
   return h('div', { class: 'auth' },
-    h('span', { class: 'brand' }, 'LARAVEL SAKO'),
+    h('a', { class: 'brand', href: '/' }, 'LARAVEL SAKO'),
     h('div', { class: 'card maint' },
       h('h1', {}, '503'),
-      h('p', {}, 'Przerwa techniczna. Operator przewija taśmę.'),
-      h('p', { class: 'hint' }, h('code', {}, './sakosan up'), ' kończy przerwę.'),
-      h('button', { class: 'btn primary', onclick: () => boot() }, 'Spróbuj ponownie')));
+      h('p', {}, 'Down for maintenance. The operator is rewinding the tape.'),
+      h('p', { class: 'hint' }, h('code', {}, './sakosan up'), ' ends the maintenance.'),
+      h('button', { class: 'btn primary', onclick: () => boot() }, 'Try again')));
 }
 
 function render() {
   if (!state.token || !state.me) { root.replaceChildren(authView()); return; }
   const view = { users: usersView, user: userView }[state.view] ?? tasksView;
   root.replaceChildren(bar(), h('main', {}, view()),
-    h('footer', {}, 'Laravel SAKO · REST API w SAKO (ZAM-41, 1962) · baza danych na bębnie'));
+    h('footer', {}, 'Laravel SAKO · a REST API in SAKO (ZAM-41, 1962) · the database is a magnetic drum'));
 }
 
 async function boot(err) {
   try {
     if (err) throw err;
+    fromUrl();
     if (state.token) await load();
     render();
   } catch (e) {
     if (e.status === 503) root.replaceChildren(maintenanceView());
     else if (e.status === 401) { state.me = null; render(); }
-    else root.replaceChildren(h('p', { class: 'boot' }, e.status === 500 ? 'Brak tabel? Uruchom: ./sakosan migrate' : e.message));
+    else root.replaceChildren(h('p', { class: 'boot' }, e.status === 500 ? 'No tables? Run: ./sakosan migrate' : e.message));
   }
 }
 boot();

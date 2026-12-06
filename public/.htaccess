@@ -1,9 +1,9 @@
-# Laravel SAKO: wszystko, co dynamiczne, idzie do operatora ZAM-41 (index.cgi),
-# reszta to zwykłe pliki z public/ (resources/ kopiowane z app/ albo example/).
+# Laravel SAKO: everything dynamic goes to the ZAM-41 operator (index.cgi),
+# the rest are plain files from public/ (resources/ is copied from app/ or example/).
 DirectoryIndex index.cgi
 RewriteEngine On
 RewriteRule ^$ index.cgi [L]
 RewriteRule ^up$ index.cgi [L]
 RewriteRule ^api(/|$) index.cgi [L]
-# Aplikacja przykładowa (SPA z resources/index.html)
-RewriteRule ^app/?$ resources/index.html [L]
+# The example application (an SPA in resources/index.html), with its own URLs under /app
+RewriteRule ^app(/.*)?$ resources/index.html [L]
