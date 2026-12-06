@@ -3,13 +3,14 @@ K) TASKPOLICY: TOW(A) -- ZALOGOWANY I ZADANIE JEST JEGO (POLE USER_ID);
 K) BEZ ID (A = 0) WYSTARCZY ZALOGOWANIE.
 K) ================================================================
 PODPROGRAM : TOW(A)
-CALKOWITE : TOW, A, U, O, OFF, R, TSK()
+CALKOWITE : TOW, A, U, O, OFF, R, TSK(), PA
 CZYTAJ Z BEBNA OD 5 : U
 R = 0
 GDY U > 0 : 1, INACZEJ 9
 1) GDY A > 0 : 2, INACZEJ 3
 2) (OFF) = FOF(TSK(), 4)
-CZYTAJ Z BEBNA OD A+OFF : O
+(PA) = LAD(A, OFF)
+CZYTAJ Z BEBNA OD PA : O
 GDY O = U : 3, INACZEJ 9
 3) R = 1
 9) TOW() = R

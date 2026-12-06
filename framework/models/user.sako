@@ -8,7 +8,7 @@ K) ================================================================
 PODPROGRAM : USR(K)
 CALKOWITE : USR, K, H, P, SCM()
 TABLICA (21) : H
-POLA=4 TABELA=1 POJEMNOSC=127 0 0 0 0 0 0
+POLA=4 TABELA=1 POJEMNOSC=0 0 0 0 0 0 0
 NAZWA=5 U=117 S=115 E=101 R=114 S=115 0 0 0 0 0 0 0
 *
 TABLICA (3, 21) : P

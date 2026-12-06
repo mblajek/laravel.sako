@@ -30,7 +30,7 @@ curl -X POST localhost:8000/api/tasks -d '{"title":"Port Laravela – ZAM-41","h
 - Zadania należą do użytkownika: `user_id` ustawia kontroler z tokenu, a bramka `TOW` (policy) wpuszcza tylko właściciela.
 - Front (`example/resources/app.js`): logowanie i rejestracja, po zalogowaniu lista moich zadań.
 - Relacje: `hasMany`, `hasOne`, `belongsTo` i eager loading do JSON (`GET /api/user` zwraca użytkownika z `"tasks":[...]`).
-- Wolne wiersze: usunięty wiersz zwalnia slot na bębnie, a id dalej rośnie (autoincrement).
+- Wspólna pula wierszy na bębnie (896 × 64 słowa) dla wszystkich tabel. Długie obiekty dokładają wiersze-kontynuacje, kiedy się nie mieszczą: `description` ma 400 znaków. Usunięty obiekt zwalnia wiersze, a id dalej rośnie (autoincrement).
 - Komendy aplikacji (`routes/console.php`): `./sakosan app:report [id]`.
 
 ## Hash::make w SAKO
@@ -166,9 +166,19 @@ $ ./sakosan app:nic
 | 400–455 | stan query buildera |
 | 512–575 | obiekt z żądania (słowo 1: maska przysłanych pól) |
 | 1024–5119 | bajty żądania |
-| 8192·T | tabela T (1 users, 2 sessions, 3+ aplikacja): slot 0 nagłówek (T, następne id), sloty 1–127 po 64 słowa; id to pole 0, a nie numer slotu (`FND`, `NEW`) |
+| 7, 8 | zawsze 0 (odczyt pola z wiersza, którego jeszcze nie ma) |
+| 340+T, 360+T | tabela T istnieje, następne id tabeli T (1 users, 2 sessions, 3+ aplikacja) |
+| 8192–65535 | pula 896 wierszy po 64 słowa, wspólna dla wszystkich tabel |
 
-Obiekt: `[typ, maska, pole 0 (id), pole 1, …]`, CALKOWITE 1 słowo, ULAMKOWE 2, TEKST 1 + długość (kody Unicode).
+Obiekt logicznie: `[tabela, maska, pole 0 (id), pole 1, …]`, CALKOWITE 1 słowo, ULAMKOWE 2, TEKST 1 + długość (kody Unicode), HASŁO 7.
+
+Wiersz puli: słowo 0 to `T` (głowa obiektu tabeli T), `-T` (kontynuacja) albo 0 (wolny), słowo 63 to adres następnego wiersza. Głowa niesie słowa logiczne 0–62, a każda kontynuacja kolejne 62. `LAD(A, OFF)` zamienia przesunięcie logiczne na adres po łańcuchu. `LAW` robi to samo przy zapisie i dokłada pierwszy wolny wiersz, gdy łańcuch się kończy. `ORD`/`OWR` czytają i piszą dłuższe pola. Liczby i hasła nie przecinają granicy wiersza (`FOF` je wyrównuje), tekst tak. Krótkie zadanie zajmuje 1 wiersz, a 350 znaków opisu 7.
+
+```
+wiersze (nr, typ, następny): (0, 1, 1) (1, -1, -)        Ada: hasło spadło do kontynuacji
+                             (3, 3, -)                    zadanie bez opisu
+                             (4, 3, 5) (5, -3, 6) … (10, -3, -)   opis 350 znaków
+```
 
 ## Katalogi
 
@@ -188,7 +198,7 @@ sakosan           artisan: make build + polecenie na wejście aplikacji
 ## Ograniczenia (na razie)
 
 - Nazwy podprogramów mają 3 znaczące znaki, zmiennych 4. Stąd `TSK`, `IDX`, `TUP`.
-- Tabela ma 127 żywych wierszy; wolne sloty wracają do użytku, id nie. `find` przegląda całą tabelę (127 slotów). Treść żądania do 4096 bajtów.
+- Cała baza to 896 wierszy. `find` i zapytania przeglądają całą pulę, a wynik zapytania to najwyżej 127 obiektów. Obiekt ma najwyżej 512 słów logicznie (tyle mieści obiekt z żądania), a treść żądania 4096 bajtów. Skrócony tekst nie oddaje zbędnych już kontynuacji, dopóki obiekt nie zostanie usunięty.
 - Liczby ułamkowe w JSON mają 4 miejsca po kropce; brak wykładnika w parserze.
 - Napisy: `\uXXXX` w wejściu daje `?`, znaki spoza BMP też.
 - Jedno żądanie naraz: bęben jest blokowany na czas działania programu.
