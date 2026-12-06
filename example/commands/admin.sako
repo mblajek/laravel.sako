@@ -18,19 +18,38 @@ CALKOWITE : MAUI, MUNM, MUEM
 MAUI = 1
 MUNM = 1
 MUEM = 2
-CALKOWITE : X, USR(), ADM(), ARG(), ID, BA, B, T, MSK
+CALKOWITE : X, USR(), ADM(), ARG(), ID, BA, B, T, MSK, OPT, L, TWO
+BLOK (63) : OPT
 GDY X = 1 : 90, INACZEJ 91
 90) TEKST
-Grant the admin role to a user: app:admin <id>
+Grant (or --revoke) the admin role: app:admin <id> [--revoke]
 WROC
 91) ID = ARG(1)
+TWO = 2
+(L) = ARS(TWO, *OPT)
 LINIA
 SPACJA 2
 GDY ID > 0 : 1, INACZEJ 8
 1) (BA) = FND(USR(), ID)
 GDY BA > 0 : 2, INACZEJ 7
 2) (B) = HON(ADM(), MAUI, ID)
-GDY B > 0 : 6, INACZEJ 3
+K) --REVOKE: ODEBRANIE ROLI (Z KONSOLI WOLNO, TAKZE OSTATNIEMU ADMINOWI)
+GDY L > 2 : 21, INACZEJ 22
+21) GDY OPT(2) = 114 : 23, INACZEJ 22
+23) GDY B > 0 : 24, INACZEJ 25
+24) ( )=FRE(B)
+TEKST
+INFO
+SPACJA 2
+( )=PTF(USR(), BA, MUNM)
+SPACJA 1
+TEKST
+is no longer an admin.
+SKOCZ DO 9
+25) TEKST
+INFO  The user is not an admin.
+SKOCZ DO 9
+22) GDY B > 0 : 6, INACZEJ 3
 3) (B, X) = NEW(ADM())
 GDY B > 0 : 4, INACZEJ 5
 4) T = ADM(1)
@@ -58,6 +77,6 @@ SKOCZ DO 9
 ERROR  No user with this id.
 SKOCZ DO 9
 8) TEKST
-Usage: app:admin <id>
+Usage: app:admin <id> [--revoke]
 9) LINIA 2
 WROC

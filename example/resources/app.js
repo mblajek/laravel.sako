@@ -68,11 +68,11 @@ function showErrors(form, e) {
 }
 
 // --- dane ---
-// Lista użytkowników idzie nową metodą HTTP QUERY: GET z parametrami w treści.
+// Lista użytkowników idzie nową metodą HTTP QUERY: GET z parametrami w treści JSON.
 function usersQuery() {
-  const u = state.users, q = new URLSearchParams({ sort: u.sort, page: u.page, per_page: 10 });
-  for (const [k, v] of Object.entries(u.filter)) if (v) q.append(`filter[${k}]`, v);
-  return q.toString();
+  const u = state.users, filter = {};
+  for (const [k, v] of Object.entries(u.filter)) if (v) filter[k] = v;
+  return { filter, sort: u.sort, page: u.page, per_page: 10 };
 }
 async function loadUsers() {
   const r = await api('users', 'QUERY', usersQuery());
@@ -224,7 +224,7 @@ function usersView() {
   return [
     h('h1', {}, 'Użytkownicy'),
     h('p', { class: 'sub' }, 'Sortowanie, filtry, liczbę zadań (withCount) i strony liczy backend: ',
-      h('code', {}, 'QUERY /api/users'), ' z treścią ', h('code', {}, usersQuery())),
+      h('code', {}, 'QUERY /api/users'), ' z treścią ', h('code', {}, JSON.stringify(usersQuery()))),
     h('div', { class: 'card table-wrap' }, h('table', {},
       h('thead', {},
         h('tr', {}, th('id', 'id'), th('name', 'Imię'), th('email', 'Email'), th('tasks_count', 'Zadania'), th('created_at', 'Utworzono'), h('th', {}, 'Rola')),
@@ -273,7 +273,7 @@ function userView() {
     h('p', { class: 'note' }, 'Bez starego hasła może je ustawić tylko admin (UserPolicy).'),
     h('div', { class: 'actions' }, h('button', { class: 'btn' }, 'Ustaw hasło')));
   const remove = () => confirmDialog(`Usunąć ${u.name}?`,
-    `Razem z kontem znikną ${u.tasks_count} ${plural(u.tasks_count, 'zadanie', 'zadania', 'zadań')}, sesje i rola admina (cascadeOnDelete).`,
+    `Razem z kontem znikną ${u.tasks_count} ${plural(u.tasks_count, 'zadanie', 'zadania', 'zadań')} (UserController@destroy usuwa je jawnie) i sesje (cascadeOnDelete).`,
     'Usuń konto', async () => {
       await api('users/' + u.id, 'DELETE');
       if (self) { state.token = null; state.me = null; store.set('sako-token', null); render(); return; }
@@ -285,8 +285,10 @@ function userView() {
     h('p', { class: 'sub' }, `${u.email} · id ${u.id} · ${u.tasks_count} ${plural(u.tasks_count, 'zadanie', 'zadania', 'zadań')} · konto od ${when(u.created_at)}`),
     h('div', { class: 'grid2' }, profile, h('div', { class: 'stack' }, role, pass)),
     h('section', { class: 'card pad danger-zone' },
-      h('div', {}, h('h2', {}, 'Usunięcie konta'), h('p', { class: 'note' }, 'DELETE /api/users/' + u.id + ' (swoje konto albo admin).')),
-      h('button', { class: 'btn danger-fill', onclick: remove }, 'Usuń użytkownika')),
+      h('div', {}, h('h2', {}, 'Usunięcie konta'), h('p', { class: 'note' }, u.admin_id != null
+        ? 'Admina nie da się usunąć: klucz obcy admins.user_id ma restrictOnDelete. Najpierw odbierz rolę.'
+        : 'DELETE /api/users/' + u.id + ' (swoje konto albo admin).')),
+      h('button', { class: 'btn danger-fill', onclick: remove, disabled: u.admin_id != null }, 'Usuń użytkownika')),
   ];
 }
 

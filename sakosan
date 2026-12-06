@@ -13,7 +13,7 @@ fi
 export LC_ALL=C
 decode() { awk -v raw=1 -f framework/cgi/decode.awk; }
 built=
-build() { [ -n "$built" ] || { make -s build >/dev/null; built=1; }; }
+build() { [ -n "$built" ] || { make -s build >/dev/null || exit 1; built=1; }; }
 run() { build; printf '%s\n' "$1" | ./application | decode; }
 # Komenda z CMD (framework i console.sako): nazwa z argumentami jako bajty, jak treść żądania HTTP.
 cmd() {
@@ -65,6 +65,8 @@ usage() {
 # Skrót -> pełna nazwa: każdy człon to początek członu nazwy (mak:mig -> make:migration).
 resolve() {
     local want=$1 names matches
+    # wbudowane bez uruchamiania aplikacji (każde uruchomienie blokuje bęben i taśmę)
+    if builtin_commands | awk '{ print $1 }' | grep -qx -- "$want"; then echo "$want"; return; fi
     names=$(all_commands | awk '{ print $1 }')
     if grep -qx -- "$want" <<<"$names"; then echo "$want"; return; fi
     matches=$(awk -v w="$want" '
@@ -120,15 +122,6 @@ case $name in
     make:model)     generate model "$@" ;;
     make:migration) generate migration "$@" ;;
     inspire)        cmd inspire "$RANDOM" ;;
-    pail)           # jak php artisan pail: 10 ostatnich wpisów, potem nowe co sekundę (Ctrl+C kończy)
-        seen=0; last=1
-        printf '\n   INFO  Tailing application logs. Press Ctrl+C to exit\n\n'
-        while :; do
-            out=$(cmd pail "$seen" "$last")
-            grep -v '^#PAIL' <<<"$out" | grep . || true
-            seen=$(awk '$1 == "#PAIL" { print $2 }' <<<"$out")
-            last=0
-            sleep 1
-        done ;;
+    pail)           cmd pail "${1:-20}" ;;
     *)              cmd "$name" "$@" ;;
 esac
