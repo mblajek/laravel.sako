@@ -4,23 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Laravel SAKO</title>
-<style>
-  :root { color-scheme: light dark; --red: #ff2d20; }
-  body { font: 16px/1.5 ui-monospace, monospace; max-width: 44rem; margin: 3rem auto; padding: 0 1rem; }
-  h1 { color: var(--red); letter-spacing: .1em; margin-bottom: 0; }
-  code { background: color-mix(in srgb, currentColor 10%, transparent); padding: 0 .3em; }
-  #app { margin-top: 2rem; }
-  .cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: 2rem; }
-  .cols form { display: grid; gap: .5rem; }
-  h2 { font-size: 1rem; margin: 0; }
-  output { color: var(--red); }
-</style>
+<link rel="stylesheet" href="resources/app.css">
 </head>
 <body>
-<h1>LARAVEL SAKO</h1>
-<p>REST API w SAKO (ZAM-41, 1962) na interpreterze sako.rs. Baza danych na bębnie.</p>
-<p><code>POST /api/login</code> · <code>GET /api/user</code> · <code>GET /api/tasks</code> · <code>POST /api/logout</code></p>
-<div id="app"></div>
+<div id="app"><p class="boot">Ładowanie taśmy…</p></div>
 <script src="resources/app.js"></script>
 </body>
 </html>

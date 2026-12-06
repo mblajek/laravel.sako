@@ -4,3 +4,4 @@
 /database/beben.bin
 /database/*.lock
 /public/resources
+/local

@@ -1,0 +1,13 @@
+K) ================================================================
+K) ISA(A): ZALOGOWANY JEST ADMINEM (JEGO ID JEST W TABELI ADMINS).
+K) ================================================================
+PODPROGRAM : ISA(A)
+CALKOWITE : ISA, A, U, R, ADM(), B
+CZYTAJ Z BEBNA OD 5 : U
+R = 0
+GDY U > 0 : 1, INACZEJ 9
+1) (B) = HON(ADM(), 1, U)
+GDY B > 0 : 2, INACZEJ 9
+2) R = 1
+9) ISA() = R
+WROC

@@ -1,16 +1,29 @@
 K) ================================================================
-K) GET /API/USER Z ZADANIAMI:  $REQUEST->USER()->LOAD('TASKS')
+K) GET /API/USER: ZALOGOWANY Z FLAGA ADMIN I ZADANIAMI
+K)   $REQUEST->USER()->LOAD('TASKS') + 'ADMIN' => $USER->ISADMIN()
 K) RELACJA HASMANY: TASKS.USER_ID (POLE 4) = USERS.ID
 K) ================================================================
 PODPROGRAM : ( )=UWT(M(), A, R)
-CALKOWITE : M(), A, R, U, BA, USR(), TSK()
+CALKOWITE : M(), A, R, U, BA, USR(), TSK(), ADM(), B, N, L
+BLOK (127) : L
 CZYTAJ Z BEBNA OD 5 : U
 (BA) = FND(USR(), U)
+(B) = HON(ADM(), 1, U)
 ( )=HDR(200)
 TEKST
 {"data":
-( )=JHM(USR(), BA, TSK(), 4)
+( )=JOO(USR(), BA)
+GDY B > 0 : 1, INACZEJ 2
+1) TEKST
+,"admin":true
+SKOCZ DO 3
+2) TEKST
+,"admin":false
+3) TEKST
+,"tasks":
+(*L, N) = HMN(TSK(), 4, U)
+( )=JAR(TSK(), *L, N)
 TEKST
-}
+}}
 LINIA
 WROC

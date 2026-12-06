@@ -1,0 +1,55 @@
+K) ================================================================
+K) APP:ADMIN {ID} -- NADAJE UZYTKOWNIKOWI ADMINA (WIERSZ W TABELI ADMINS)
+K) ================================================================
+PODPROGRAM : ADC(K)
+CALKOWITE : ADC, K, H, P, SCM()
+TABLICA (21) : H
+POLA=1 TABELA=0 POJEMNOSC=0 0 0 0 0 0 0
+NAZWA=9 A=97 P=112 P=112 DWUKROPEK=58 A=97 D=100 M=109 I=105 N=110 0 0 0
+*
+TABLICA (0, 21) : P
+ID: TYP=1 DL=0 W=0 REQ=0 MINF=0 MIN=0 MAXF=0 MAX=0 FILL=0
+       NAZWA=2 I=105 D=100 0 0 0 0 0 0 0 0 0 0
+*
+ADC() = SCM(*H, *P, K)
+WROC
+PODPROGRAM : ( )=ADH(X)
+CALKOWITE : X, USR(), ADM(), ARG(), ID, BA, B, T, MSK
+ID = ARG(1)
+LINIA
+SPACJA 2
+GDY ID > 0 : 1, INACZEJ 8
+1) (BA) = FND(USR(), ID)
+GDY BA > 0 : 2, INACZEJ 7
+2) (B) = HON(ADM(), 1, ID)
+GDY B > 0 : 6, INACZEJ 3
+3) (B, X) = NEW(ADM())
+GDY B > 0 : 4, INACZEJ 5
+4) T = ADM(1)
+MSK = 3
+PISZ NA BEBEN OD B : T, MSK, X, ID
+TEKST
+INFO
+SPACJA 2
+( )=PTF(USR(), BA, 1)
+SPACJA 1
+( )=PCH(60)
+( )=PTF(USR(), BA, 2)
+( )=PCH(62)
+SPACJA 1
+TEKST
+is now an admin.
+SKOCZ DO 9
+5) TEKST
+ERROR  The drum is full.
+SKOCZ DO 9
+6) TEKST
+INFO  The user is already an admin.
+SKOCZ DO 9
+7) TEKST
+ERROR  No user with this id.
+SKOCZ DO 9
+8) TEKST
+Usage: app:admin <id>
+9) LINIA 2
+WROC
