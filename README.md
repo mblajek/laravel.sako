@@ -12,17 +12,18 @@ curl -X POST localhost:8000/api/tasks -d '{"title":"Port Laravela – ZAM-41","h
 ```
 
 ```json
-{"data":{"id": 1,"title":"Port Laravela – ZAM-41","done": 0,"hours":2.5000}}
+{"data":{"id":1,"title":"Port Laravela – ZAM-41","done":0,"hours":2.5000}}
 ```
 
 ## Co działa
 
 - `GET /api/tasks`, `GET /api/tasks/{id}`, `POST`, `PATCH` (tylko przysłane pola), `PUT`, `DELETE`.
-- Route model binding: `/api/tasks/77` → `404 {"message":"No query results for model [tasks] 77."}`.
+- Route model binding: `/api/tasks/77` → `404 {"message":"No query results for model [App\\Models\\Task] 77"}`. Gość dostaje 401 jeszcze przed szukaniem obiektu (middleware `auth` przed `SubstituteBindings`), więc nie da się sprawdzić, które id istnieją.
 - 404 i 405 z komunikatami jak w Laravelu, `400 Malformed JSON.`
 - Walidacja z opisu modelu (typ, długość, wymagane, min, max): `422 {"message":"The hours field must not be greater than 24.","errors":{"hours":[...]}}`.
-- Jedna linia na endpoint, z bramką uprawnień (`PUB`, `ATH`, `SLF`) → 401 `Unauthenticated.` / 403 `This action is unauthorized.`
-- Query builder `DBQ`/`DBW`/`DBO`/`DBG`.
+- Jedna linia na endpoint, z bramką uprawnień (`PUB`, `ATH`, `SLF`, w przykładzie `TOW`, `ISA`, `UPL`) → 401 `Unauthenticated.` / 403 `This action is unauthorized.`
+- Query builder `DBQ`/`DBW`/`DBO`/`DBG`, eager loading (`with('admin')` jednym przeglądem bębna na stronę) i `withCount('tasks')` z sortowaniem `?sort=-tasks_count`.
+- Klucze obce: drugi wymiar pola całkowitego to numer tabeli rodzica (`foreignId()->constrained()->cascadeOnDelete()`). Daje to regułę `exists` (`The selected user id is invalid.`) i kaskadowe usuwanie (usunięty użytkownik zabiera zadania, sesje i rolę admina).
 - Migracje frameworka: `users` i `sessions` (tabele 1 i 2), przed migracjami aplikacji.
 - Hasła: typ pola 4 to `'hashed'` + `$hidden`. Działają `Hash::make` i `Hash::check` w SAKO.
 - Logowanie jak Sanctum: `POST /api/login` daje token `id|sekret`, który potem idzie w `Authorization: Bearer …`. Do tego `GET /api/user`, `POST /api/logout` i zmiana hasła `PUT /api/password` z polami `old`, `new`, `repeat`.
@@ -30,12 +31,21 @@ curl -X POST localhost:8000/api/tasks -d '{"title":"Port Laravela – ZAM-41","h
 - Zadania należą do użytkownika: `user_id` ustawia kontroler z tokenu, a bramka `TOW` (policy) wpuszcza tylko właściciela.
 - `created_at` / `updated_at` (typ pola 5): czas podaje operator (`date +%s`), a SAKO samo liczy z niego datę ISO `2026-12-06T18:01:01.000000Z` (algorytm dni → data).
 - Reguły `unique` (np. email, `The email has already been taken.`) i zakres liczb całkowitych (`must be between …`).
-- Zapytanie z adresu jak `spatie/laravel-query-builder` i `->paginate()`: `GET /api/users?filter[name]=ł&sort=-created_at&page=2&per_page=10` zwraca `{"data":[…],"links":{…},"meta":{"current_page":2,…,"total":40}}`. Filtr tekstu działa jak „zawiera”, bez wielkości liter, także dla polskich liter.
+- Zapytanie z adresu jak `spatie/laravel-query-builder` i `->paginate()`: `GET /api/users?filter[name]=ł&sort=-created_at&page=2&per_page=10` zwraca `{"data":[…],"links":{…},"meta":{"current_page":2,…,"total":40}}`. Filtr tekstu działa jak „zawiera”, bez wielkości liter, także dla polskich liter; kilka filtrów naraz to AND.
+- Nowa metoda HTTP `QUERY` (GET z treścią): `curl -X QUERY localhost:8000/api/users -d 'filter[name]=ł&sort=-tasks_count'` robi to samo, co parametry w adresie. Front pobiera tak listę użytkowników.
+- `throttle:api`: 60 żądań na minutę na użytkownika (gościa na adres IP), nagłówki `X-RateLimit-Limit` / `X-RateLimit-Remaining`, a potem `429 {"message":"Too Many Attempts."}` z `Retry-After`.
+- `GET /` to strona powitalna (widok w SAKO, z licznikiem żądań i zajętością bębna), a `GET /up` to health check jak w Laravelu 11.
 - `./sakosan down` / `up` (503 `Service Unavailable` dla wszystkich żądań) i `./sakosan about`.
-- Front bez zależności (`example/resources/`): logowanie i rejestracja, moje zadania ze statystykami, filtrami, edycją i opisem, zmiana hasła, ekran przerwy technicznej. Admin dostaje listę użytkowników z sortowaniem po kolumnach, filtrami w nagłówkach, stronami i przełącznikiem admina. Formularze nie mają walidacji przeglądarki: błędy 422 przychodzą z SAKO i pokazują się przy polach.
+- Log na taśmie magnetycznej H: każde żądanie to blok TM, a `./sakosan pail` pokazuje go na żywo w formacie `laravel.log` (`[2026-12-06 20:43:52] local.WARNING: GET /api/nope 404 {"user_id":8}`).
+- `./sakosan inspire`, `./sakosan list` i skróty nazw jak w artisanie: `sakosan abo` to `about`, `mak:mod` to `make:model`, dwuznaczny skrót daje `Did you mean one of these?`.
+- `./sakosan make:model Post` i `make:migration create_posts_table`: SAKO pisze kod SAKO (model z polami `id`, `name`, `created_at`, `updated_at` i migrację z datą w nazwie), a `sakosan` zapisuje pliki.
+- Testy w SAKO: `make test` (albo `./sakosan test`) dokleja `framework/tests` i `<app>/tests` do `./application-dev` z bębnem w pamięci i wypisuje wynik jak Pest (`PASS`, `✓`, `Failed asserting that 3 is identical to 4.`, `Tests: 11 passed (36 assertions)`).
+- Front bez zależności (`example/resources/`, pod `/app`): logowanie i rejestracja, moje zadania ze statystykami, filtrami, edycją i opisem, zmiana hasła, ekran przerwy technicznej. Admin dostaje listę użytkowników (sortowanie po kolumnach, też po liczbie zadań, filtry w nagłówkach, strony) i ekran edycji użytkownika: profil, rola admina, nowe hasło bez starego (tylko admin) i usunięcie konta. Formularze nie mają walidacji przeglądarki: błędy 422 przychodzą z SAKO i pokazują się przy polach.
 - Relacje: `hasMany`, `hasOne`, `belongsTo` i eager loading do JSON (`GET /api/user` zwraca użytkownika z `"tasks":[...]`).
 - Wspólna pula wierszy na bębnie (896 × 64 słowa) dla wszystkich tabel. Długie obiekty dokładają wiersze-kontynuacje, kiedy się nie mieszczą: `description` ma 400 znaków. Usunięty obiekt zwalnia wiersze, a id dalej rośnie (autoincrement).
-- Komendy aplikacji (`routes/console.php`): `./sakosan app:report [id]`.
+- Komendy aplikacji (`routes/console.php`): `./sakosan app:report [id]`, `./sakosan app:admin <id>`.
+- Pełny UTF-8 w napisach (do U+FFFF), mimo że KW6 zna tylko wielkie litery: SAKO dostaje bajty jako liczby i oddaje znaki jako liczby.
+- Brak tabeli: `500 SQLSTATE[HY000]: General error: 1 no such table: tasks`.
 
 ## Hash::make w SAKO
 
@@ -56,27 +66,27 @@ curl -X PUT localhost:8000/api/password -H 'Authorization: Bearer 1|2853498-2954
 ```
 
 Token to `<id sesji>|<sekret>`, a sekret to dwie liczby z kostki operatora. W tabeli `sessions` leży tylko hash sekretu (typ 4, koszt 1, jak SHA-256 w Sanctum). Operator przekazuje nagłówek `Authorization` drugim wierszem strumienia, a Apache ma `CGIPassAuth On`.
-- Pełny UTF-8 w napisach (do U+FFFF), mimo że KW6 zna tylko wielkie litery: SAKO dostaje bajty jako liczby i oddaje znaki jako liczby.
-- Brak tabeli: `500 SQLSTATE[HY000]: General error: 1 no such table: tasks`.
-- `sakosan migrate`, `migrate:fresh`, `route:list`; prosta strona z listą zadań w `public/index.html`.
 
 ## Jak to działa
 
 ```
-przeglądarka ─► Apache ─► public/.htaccess (/api/*) ─► public/index.cgi ─► ./application ─► bęben
-                                                       sh + od + awk        sako -z
+przeglądarka ─► Apache ─► public/.htaccess (/, /up, /api/*) ─► public/index.cgi ─► ./application ─► bęben, taśma H
+                                                                sh + od + awk        sako -z
 ```
 
-**Operator** (`public/index.cgi`, tymczasowo sh + od + awk) zamienia `METODA URI\nTREŚĆ` na liczby dla `CZYTAJ : *B`, a w odpowiedzi tokeny `[ 322` na znaki UTF-8. Kiedyś zrobi to `mod_sed` w Apache.
+**Operator** (`public/index.cgi`, tymczasowo sh + od + awk) zamienia `METODA URI\nAUTHORIZATION\nTREŚĆ` na liczby dla `CZYTAJ : *B`, a w odpowiedzi tokeny `[ 322` na znaki UTF-8. Dokłada dwie liczby losowe, czas (`date +%s`) i skrót adresu IP dla rate limitera. Kiedyś zrobi to `mod_sed` w Apache.
 
-**Budowanie** (`make build`, prekompilator w wersji 0 to `cat`): program główny SAKO musi być ciągły, więc kernel jest sklejany z kawałków, a migracje i trasy aplikacji są fragmentami programu głównego. Wynik to `./application`, samodzielny plik z `sako -z` z wbudowanym `sako.ini`.
+**Budowanie** (`make build`): program główny SAKO musi być ciągły, więc kernel jest sklejany z kawałków, a migracje, trasy i komendy aplikacji są fragmentami programu głównego. Wynik to `./application`, samodzielny plik z `sako -z` z wbudowanym `sako.ini` (bęben `database/beben.bin`, taśma H `var/log/laravel.tape`). `make test` skleja to samo z testami w `./application-dev`.
 
 ```
 framework/kernel/1-head.sako   deklaracje, polecenie z 1. wiersza (HTTP, MIGRATE, ROUTE:LIST)
 <app>/database/migrations/*    ( )=SCH(TSK(), FRSH)
 framework/kernel/2-http.sako   parsowanie żądania, zapis na bęben
 <app>/api.sako                 ( )=APP(GET, TSK(), IDX()) ...
-framework/kernel/3-tail.sako   404 / 405
+framework/kernel/3-tail.sako   404 / 405, komendy frameworka (inspire, pail, make)
+<app>/console.sako             ( )=CMD(RPT(), REP()) ...
+framework/kernel/4-end.sako    down, up, about, list, wpis do logu, STOP
+framework/kernel/5-no-tests    (make test: wygenerowany przebieg testów)
 framework/*.sako               podprogramy frameworka
 <app>/models, <app>/controllers
 KONIEC
@@ -89,8 +99,8 @@ KONIEC
 | 0, 1 | liczba pól, numer tabeli na bębnie |
 | 10, 11… | długość i litery (ASCII) nazwy w API |
 | 100(J+1) | typ pola J: 1 CALKOWITE, 2 ULAMKOWE, 3 TEKST, 4 HASŁO (hashed, hidden) |
-| +1, +2 | długość tekstu, drugi wymiar (dla hasła: koszt) |
-| +3 | wymagane (brak przy POST/PUT albo pusty tekst → 422) |
+| +1, +2 | długość tekstu, drugi wymiar (hasło: koszt; czas: 1 przy tworzeniu, 2 też przy zmianie; liczba całkowita: tabela rodzica, czyli klucz obcy) |
+| +3 | reguły: 1 wymagane (brak przy POST/PUT albo pusty tekst → 422), 2 unique, 3 oba |
 | +4, +5 / +6, +7 | czy min, min / czy max, max (dla tekstu min to długość) |
 | +8 | fillable: 0 guarded (ignorowane), 1 tak, 2 tylko przy POST (inaczej 422 prohibited) |
 | +10, +11… | długość i litery nazwy pola |
@@ -105,7 +115,7 @@ HOURS: TYP=2 DL=0  W=0 REQ=0 MINF=1 MIN=0 MAXF=1 MAX=24
        NAZWA=5 H=104 O=111 U=117 R=114 S=115 0 0 0 0 0 0 0
 ```
 
-**Trasy** (`api.sako`): jedna linia na endpoint, `( )=APP(METODA, MODEL(), KONTROLER(), BRAMKA())`. Pierwsza pasująca wygrywa. `( )=` to wywołanie formuły operacyjnej z pustą listą wyników, czyli procedura bez wartości (`(A,B)=F(X)` zwraca dwie). Kolejność: trasa, route model binding (404), bramka (401/403), walidacja (400/422), kontroler.
+**Trasy** (`api.sako`): jedna linia na endpoint, `( )=APP(METODA, MODEL(), KONTROLER(), BRAMKA())`. Pierwsza pasująca wygrywa. `( )=` to wywołanie formuły operacyjnej z pustą listą wyników, czyli procedura bez wartości (`(A,B)=F(X)` zwraca dwie). Kolejność jak w Laravelu: trasa, `throttle:api` (429), gość bez dostępu (401), route model binding (404), bramka (401/403), walidacja (400/422), kontroler.
 
 ```
 CALKOWITE : TSK(), LGN(), LGO(), CUR(), PWD(), PUB(), ATH(), SLF(), TOW()
@@ -114,7 +124,7 @@ CALKOWITE : TSK(), LGN(), LGO(), CUR(), PWD(), PUB(), ATH(), SLF(), TOW()
 ( )=APP(GET,    CUR(), WHO(), ATH())     K) /api/user
 ( )=APP(PUT,    PWD(), PWC(), ATH())     K) /api/password
 ( )=APP(POST,   USR(), STO(), PUB())     K) rejestracja; domyślne: IDX, STO, UPD, DST
-( )=APP(PATCH,  USR(), UPD(), SLF())     K) tylko własne konto
+( )=APP(PATCH,  USR(), UUP(), UPL())     K) swoje konto albo admin (UserPolicy)
 ( )=APP(GET,    TSK(), TIX(), TOW())     K) moje zadania (query builder)
 ( )=APP(POST,   TSK(), TST(), ATH())     K) user_id z tokenu
 ( )=APP(PATCH,  TSK(), UPD(), TOW())     K) TOW: policy z example/gates
@@ -168,6 +178,7 @@ Bycie adminem to sprawa aplikacji, nie frameworka: przykład ma tabelę `admins`
 | 2, 3 | sól i sekret tokenu z bieżącego żądania (2 × 22 bity z `/dev/urandom`) |
 | 4 | zabrakło wierszy przy zapisie (507) |
 | 9 | przerwa techniczna (`sakosan down`) |
+| 15–19 | limit żądań (zostało, limit, `Retry-After`), status odpowiedzi do logu, czy metoda QUERY |
 | 84, 86 | `?zapytanie`: początek i koniec w bajtach żądania |
 | 88 | czas od operatora (sekundy od 1970, liczba ułamkowa) |
 | 5120 | jawne hasło do `Hash::make` po walidacji |
@@ -176,7 +187,11 @@ Bycie adminem to sprawa aplikacji, nie frameworka: przykład ma tabelę `admins`
 | 20–61 | nazwa zasobu z URI |
 | 80, 82 | początek i koniec treści |
 | 100–300 | ścieżka |
-| 400–455 | stan query buildera |
+| 5632–5951 | stan query buildera: tabela, warunki (do 8), układ pól (do 40), teksty do filtrów (do 4) |
+| 5952–6079 | rate limiter: 32 klucze (użytkownik albo IP), licznik, początek okna |
+| 6144–7039, 7040–7935 | eager loading: `hasOne` i `withCount` dla każdego wiersza puli |
+| 7936–8103 | klucze obce tabel (odświeżane przy każdym `migrate`) |
+| 8104–8191 | liczniki testów (tylko `./application-dev`) |
 | 512–575 | obiekt z żądania (słowo 1: maska przysłanych pól) |
 | 1024–5119 | bajty żądania |
 | 7, 8 | zawsze 0 (odczyt pola z wiersza, którego jeszcze nie ma) |
@@ -196,12 +211,13 @@ wiersze (nr, typ, następny): (0, 1, 1) (1, -1, -)        Ada: hasło spadło do
 ## Katalogi
 
 ```
-framework/        kod frameworka (kernel, routing, schema, query, json, http, kontrolery, cgi),
-                  models/ (users, sessions) i database/migrations/
+framework/        kod frameworka (kernel, routing, schema, query, json, http, kontrolery, widoki, log,
+                  make, testing, cgi), models/ (users, sessions, sygnatury komend),
+                  database/migrations/ i tests/
 example/          przykładowa aplikacja: api.sako, console.sako, models, controllers, gates, commands,
-                  database/migrations, resources
+                  database/migrations, tests, resources
 app/              Twoja aplikacja (osobne repozytorium, w .gitignore); bez niej buduje się example/
-public/           DocumentRoot: index.html, .htaccess, index.cgi, resources/ (kopia z aplikacji)
+public/           DocumentRoot: .htaccess, index.cgi, resources/ (kopia z aplikacji, SPA pod /app)
 database/         beben.bin
 docker/           Dockerfile (sako.rs z GitHuba + httpd:2.4), apache.conf, entrypoint
 sako.ini          konfiguracja maszyny, wbudowywana w ./application
@@ -212,16 +228,18 @@ sakosan           artisan: make build + polecenie na wejście aplikacji
 
 - Nazwy podprogramów mają 3 znaczące znaki, zmiennych 4. Stąd `TSK`, `IDX`, `TUP`.
 - Cała baza to 896 wierszy. `find` i zapytania przeglądają całą pulę, a wynik zapytania to najwyżej 127 obiektów. Obiekt ma najwyżej 512 słów logicznie (tyle mieści obiekt z żądania), a treść żądania 4096 bajtów. Skrócony tekst nie oddaje zbędnych już kontynuacji, dopóki obiekt nie zostanie usunięty.
+- Zapytanie: do 8 warunków, do 4 filtrów tekstowych po 39 znaków, model do 40 pól (opis tabeli ma 12 znaków nazwy). Kaskada usuwa jeden poziom.
+- `make:migration` odwołuje się do modelu o nazwie z 3 pierwszych liter (`create_posts_table` → `POS`), bo schemat tabeli opisuje model. Migracja bez modelu nie zbuduje się.
+- Log na taśmie: po 1000 wpisach zbiór zaczyna się od nowa; koniec zbioru trzeba znaleźć przewijaniem, bo `POSUN` za koniec taśmy to błąd.
 - Liczby ułamkowe w JSON mają 4 miejsca po kropce; brak wykładnika w parserze.
 - Napisy: `\uXXXX` w wejściu daje `?`, znaki spoza BMP też.
 - Jedno żądanie naraz: bęben jest blokowany na czas działania programu.
 
 ## Dalej
 
-- Prekompilator: stałe w rozdziale i globalne, długie nazwy funkcji i zmiennych mapowane na krótkie.
-- Log na taśmie H (`-t H:2:var/log/laravel.xxx`) i `sakosan logs`.
-- Wygasanie tokenów; usunięcie użytkownika nie usuwa jego zadań ani sesji (te ostatnie po prostu przestają działać).
-- Stałe (`DBLE`, `ASC`, numery pól) z prekompilatora zamiast liczb w kontrolerach.
+- Wygasanie tokenów.
+- `migrate` jak w Laravelu: jedno `Nothing to migrate.` zamiast wiersza na każdą migrację.
+- Rotacja logu na kilku szpulach taśmy (`-t H:N:…`, `ZMIEN`), jak kanał `daily`.
 - Zamiana `od`/`awk` na `mod_sed` w Apache.
 - `sakosan route:cache`: kompilator tras SAKO → SAKO.
 

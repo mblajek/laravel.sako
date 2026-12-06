@@ -31,6 +31,8 @@ about           Display basic information about your application
 build           Glue the sources together and build ./application (sako -z)
 down            Put the application into maintenance mode (503)
 list            List commands
+make:migration  Create a new migration file (SAKO writes SAKO)
+make:model      Create a new model with its migration
 migrate         Run the database migrations (on the drum)
 migrate:fresh   Drop all tables and re-run all migrations
 route:list      List all registered routes
@@ -40,7 +42,7 @@ EOF
 }
 # Wszystkie komendy: wbudowane i te, które aplikacja wypisuje sama (LIST, tryb 4).
 all_commands() {
-    { builtin_commands; run LIST | sed 's/^ *//' | grep -v '^$'; } \
+    { builtin_commands; run LIST | sed 's/^ *//' | grep -v -e '^$' -e '^make '; } \
         | awk '{ n = $1; ns = index(n, ":") ? substr(n, 1, index(n, ":") - 1) : ""; print ns "\t" n "\t" $0 }' \
         | sort -t "$(printf '\t')" -k1,1 -k2,2 | cut -f3-
 }
@@ -77,6 +79,29 @@ resolve() {
     esac
 }
 
+# make:model / make:migration: SAKO wypisuje pliki (#FILE ścieżka ... #END), a my je
+# zapisujemy w app/ albo example/, jak operator perforatora.
+generate() {
+    local src out f t
+    src=$([ -f app/api.sako ] && echo app || echo example)
+    t=$(date +%s)
+    out=$(cmd make "$@" "$((t / 86400))" "$((t % 86400))")
+    if grep -q '^#USAGE' <<<"$out"; then
+        printf '\n  ERROR  Usage: %s\n\n' "$(sed -n 's/^#USAGE //p' <<<"$out")" >&2; exit 1
+    fi
+    for f in $(sed -n 's/^#FILE //p' <<<"$out"); do
+        if [ -e "$src/$f" ]; then printf '\n  ERROR  File [%s] already exists.\n\n' "$src/$f" >&2; exit 1; fi
+        mkdir -p "$(dirname "$src/$f")"
+    done
+    awk -v src="$src" '/^#FILE / { f = src "/" $2; next } /^#END/ { f = ""; next } f != "" { print > f }' <<<"$out"
+    echo
+    for f in $(sed -n 's/^#FILE //p' <<<"$out"); do
+        case $f in models/*) t=Model ;; *) t=Migration ;; esac
+        printf '   INFO  %s [%s] created successfully.\n' "$t" "$src/$f"
+    done
+    echo
+}
+
 name=${1:-list}
 [ $# -gt 0 ] && shift
 name=$(resolve "$name")
@@ -90,6 +115,8 @@ case $name in
     up)             run UP ;;
     about)          run ABOUT ;;
     test)           make -s test ;;
+    make:model)     generate model "$@" ;;
+    make:migration) generate migration "$@" ;;
     inspire)        cmd inspire "$RANDOM" ;;
     pail)           # jak php artisan pail: 10 ostatnich wpisów, potem nowe co sekundę (Ctrl+C kończy)
         seen=0; last=1

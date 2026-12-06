@@ -30,7 +30,8 @@ PISZ NA BEBEN OD 84 : ZERO, ZERO
 660) PISZ NA BEBEN OD 11 : HAND
 PISZ NA BEBEN OD 14 : MODE
 K) ---------------- KOMENDY FRAMEWORKA ----------------
-CALKOWITE : ISG(), PSG()
+CALKOWITE : ISG(), PSG(), MKS()
 ( )=CMD(ISG(), INS())
+( )=CMD(MKS(), MAK())
 ( )=CMD(PSG(), TAI())
 K) ---------------- KOMENDY APLIKACJI (CONSOLE.SAKO) ----------------
