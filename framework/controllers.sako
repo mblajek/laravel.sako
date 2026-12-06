@@ -22,18 +22,13 @@ WROC
 ( )=JLS(M(), *L, N)
 WROC
 PODPROGRAM : ( )=STO(M(), A, R)
-CALKOWITE : M(), A, R, T, HB, NX, ID, BA, MSK
+CALKOWITE : M(), A, R, T, ID, BA, MSK
 T = M(1)
-HB = 8192◊T
-CZYTAJ Z BEBNA OD HB+1 : NX
-GDY NX > 127 : 8, INACZEJ 1
-1) ID = NX
-BA = HB + 64◊ID
-( )=CPY(M(), R, BA, 1)
+(BA, ID) = NEW(M())
+GDY BA > 0 : 1, INACZEJ 8
+1) ( )=CPY(M(), R, BA, 1)
 MSK = 2*M(0) - 1
 PISZ NA BEBEN OD BA : T, MSK, ID
-NX = NX + 1
-PISZ NA BEBEN OD HB+1 : NX
 ( )=HDR(201)
 TEKST
 {"data":

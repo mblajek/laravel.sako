@@ -2,13 +2,13 @@ K) ================================================================
 K) ROUTES/API.PHP -- JEDNA LINIA NA ENDPOINT (FRAGMENT PROGRAMU GLOWNEGO)
 K) ( )=APP(METODA, MODEL(), KONTROLER(), BRAMKA())
 K) KONTROLERY Z FRAMEWORKA: IDX (INDEX, SHOW), STO, UPD, DST, LOG, OUT,
-K) WHO, PWC; Z APLIKACJI: TIX, TST. BRAMKI: PUB (KAZDY), ATH (ZALOGOWANY),
+K) WHO, PWC; Z APLIKACJI: TIX, TST, UWT (USER Z ZADANIAMI). BRAMKI: PUB (KAZDY), ATH (ZALOGOWANY),
 K) SLF (ON SAM); Z APLIKACJI: TOW (MOJE ZADANIE).
 K) ================================================================
 CALKOWITE : TSK(), LGN(), LGO(), CUR(), PWD(), PUB(), ATH(), SLF(), TOW()
 ( )=APP(POST,   LGN(), LOG(), PUB())
 ( )=APP(POST,   LGO(), OUT(), ATH())
-( )=APP(GET,    CUR(), WHO(), ATH())
+( )=APP(GET,    CUR(), UWT(), ATH())
 ( )=APP(PUT,    PWD(), PWC(), ATH())
 ( )=APP(POST,   USR(), STO(), PUB())
 ( )=APP(PATCH,  USR(), UPD(), SLF())

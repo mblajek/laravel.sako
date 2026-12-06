@@ -1,0 +1,15 @@
+K) ================================================================
+K) LARAVEL SAKO -- KERNEL, CZESC 4: NIEZNANA KOMENDA, KONIEC PROGRAMU
+K) ================================================================
+CZYTAJ Z BEBNA OD 11 : HAND
+GDY HAND = 1 : 999, INACZEJ 700
+700) LINIA
+SPACJA 2
+TEKST
+ERROR  Command "
+CZYTAJ Z BEBNA OD 82 : PL
+( )=PTX(*B, PL)
+TEKST
+" is not defined.
+LINIA 2
+999) STOP NASTEPNY

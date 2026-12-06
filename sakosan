@@ -20,6 +20,12 @@ case "${1:-list}" in
     migrate:fresh)  run MIGRATE:FRESH ;;
     route:list)     run ROUTE:LIST ;;
     build)          make -s build ;;
+    *:*)            # komenda aplikacji (console.sako): bajty jak treść żądania HTTP
+        make -s build >/dev/null
+        { echo CMD; printf '%s' "$*" | od -An -v -tu1 | awk '
+            { for (i = 1; i <= NF; i++) b[n++] = $i }
+            END { print n + 1; for (i = 0; i < n; i++) printf "%s ", b[i]; print 0; print "*" }'
+        } | ./application | awk -v raw=1 -f framework/cgi/decode.awk ;;
     *)
         cat <<'EOF'
 Laravel SAKO (ZAM-41)
@@ -32,6 +38,7 @@ Available commands:
   migrate        Run the database migrations (na bębnie)
   migrate:fresh  Drop all tables and re-run all migrations
   route:list     List all registered routes
+  app:*          Komendy aplikacji z console.sako (np. app:report [id])
 EOF
         ;;
 esac

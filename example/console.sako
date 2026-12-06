@@ -1,0 +1,6 @@
+K) ================================================================
+K) ROUTES/CONSOLE.PHP -- KOMENDY APLIKACJI (FRAGMENT PROGRAMU GLOWNEGO)
+K) ( )=CMD(SYGNATURA(), OBSLUGA());  ./SAKOSAN APP:REPORT [ID]
+K) ================================================================
+CALKOWITE : RPT()
+( )=CMD(RPT(), REP())

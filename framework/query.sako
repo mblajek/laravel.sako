@@ -111,9 +111,19 @@ SKOCZ DO 21
 99) WROC
 K) JLS: LISTA OBIEKTOW Z ADRESOW L JAKO {"DATA":[...]}
 PODPROGRAM : ( )=JLS(M(), *L, N)
+CALKOWITE : M(), L, N
+TEKST
+{"data":
+( )=JAR(M(), *L, N)
+TEKST
+}
+LINIA
+WROC
+K) JAR: TABLICA JSON [...] OBIEKTOW Z ADRESOW L
+PODPROGRAM : ( )=JAR(M(), *L, N)
 CALKOWITE : M(), L, N, I
 TEKST
-{"data":[
+[
 GDY N > 0 : 1, INACZEJ 9
 1) STRUKTURA (N-1) : L
 *) GDY I > 0 : 2, INACZEJ 3
@@ -122,6 +132,51 @@ GDY N > 0 : 1, INACZEJ 9
 3) ( )=JOB(M(), L(I))
 POWTORZ : I=0(1)N-1
 9) TEKST
-]}
-LINIA
+]
+WROC
+K) ================================================================
+K) RELACJE: TO TYLKO ZAPYTANIA, JAK W LARAVELU
+K)   (*L, N) = HMN(DZIECKO(), POLE_FK, ID)    HASMANY
+K)   (A) = HON(DZIECKO(), POLE_FK, ID)        HASONE (PIERWSZY ALBO 0)
+K)   (B) = BLT(MODEL(), A, POLE_FK, RODZIC()) BELONGSTO (ADRES ALBO 0)
+K)   ( )=JHM(MODEL(), A, DZIECKO(), POLE_FK)  OBIEKT Z "DZIECI":[...]
+K)                                            (WITH / LOAD)
+K) ================================================================
+PODPROGRAM : (*L, N) = HMN(M(), FK, ID)
+CALKOWITE : L, N, M(), FK, ID, EQ
+STRUKTURA (127) : L
+EQ = 1
+X = ID
+( )=DBQ(M())
+( )=DBW(FK, EQ, X)
+(*L, N) = DBG(0, 127)
+WROC
+PODPROGRAM : (A) = HON(M(), FK, ID)
+CALKOWITE : A, M(), FK, ID, N, L
+BLOK (127) : L
+(*L, N) = HMN(M(), FK, ID)
+A = 0
+GDY N > 0 : 1, INACZEJ 2
+1) A = L(0)
+2) WROC
+PODPROGRAM : (B) = BLT(M(), A, FK, P())
+CALKOWITE : B, M(), A, FK, P(), OFF, V
+(OFF) = FOF(M(), FK)
+CZYTAJ Z BEBNA OD A+OFF : V
+(B) = FND(P(), V)
+WROC
+PODPROGRAM : ( )=JHM(M(), A, P(), FK)
+CALKOWITE : M(), A, P(), FK, ID, N, L
+BLOK (127) : L
+( )=JOO(M(), A)
+TEKST
+,"
+( )=PNM(P())
+TEKST
+":
+CZYTAJ Z BEBNA OD A+2 : ID
+(*L, N) = HMN(P(), FK, ID)
+( )=JAR(P(), *L, N)
+TEKST
+}
 WROC

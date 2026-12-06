@@ -1,0 +1,16 @@
+K) ================================================================
+K) GET /API/USER Z ZADANIAMI:  $REQUEST->USER()->LOAD('TASKS')
+K) RELACJA HASMANY: TASKS.USER_ID (POLE 4) = USERS.ID
+K) ================================================================
+PODPROGRAM : ( )=UWT(M(), A, R)
+CALKOWITE : M(), A, R, U, BA, USR(), TSK()
+CZYTAJ Z BEBNA OD 5 : U
+(BA) = FND(USR(), U)
+( )=HDR(200)
+TEKST
+{"data":
+( )=JHM(USR(), BA, TSK(), 4)
+TEKST
+}
+LINIA
+WROC

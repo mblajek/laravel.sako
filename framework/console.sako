@@ -1,0 +1,49 @@
+K) ================================================================
+K) KONSOLA: ( )=CMD(SYGNATURA(), OBSLUGA())   ~ ARTISAN::COMMAND(...)
+K) SYGNATURA TO MODEL BEZ TABELI: JEGO NAZWA TO NAZWA KOMENDY (NP.
+K) APP:REPORT). OBSLUGA TO ( )=H(0). ARGUMENTY: ARG(K) -> K-TA LICZBA.
+K) ================================================================
+PODPROGRAM : ( )=CMD(S(), H())
+CALKOWITE : S(), HAND, L, I, C, ONE, B
+BLOK (63) : B
+CZYTAJ Z BEBNA OD 11 : HAND
+GDY HAND = 1 : 9, INACZEJ 1
+1) CZYTAJ Z BEBNA OD 1024 : *B
+L = S(10)
+*) GDY B(I) = S(11+I) : NASTEPNY, INACZEJ 9
+POWTORZ : I=0(1)L-1
+C = B(L)
+GDY C = 32 : 2, INACZEJ 3
+3) GDY C = 0 : 2, INACZEJ 9
+2) ONE = 1
+PISZ NA BEBEN OD 11 : ONE
+( )=H(0)
+9) WROC
+K) ARG: K-TY ARGUMENT KOMENDY JAKO LICZBA CALKOWITA (0 GDY BRAK)
+PODPROGRAM : ARG(K)
+CALKOWITE : ARG, K, B, N, I, C, J, V, IN
+BLOK (127) : B
+CZYTAJ Z BEBNA OD 1024 : *B
+CZYTAJ Z BEBNA OD 82 : N
+J = 0
+IN = 0
+V = 0
+I = 0
+1) GDY I > N-1 : 8, INACZEJ 2
+2) C = B(I)
+GDY C = 32 : 5, INACZEJ 3
+3) IN = 1
+GDY J = K : 4, INACZEJ 6
+4) C = C - 48
+GDY 0 > C : 6, INACZEJ 41
+41) GDY C > 9 : 6, INACZEJ 42
+42) GDY V > 799999 : 6, INACZEJ 43
+43) V = V◊10 + C
+SKOCZ DO 6
+5) GDY IN = 1 : 51, INACZEJ 6
+51) IN = 0
+J = J + 1
+6) I = I + 1
+SKOCZ DO 1
+8) ARG() = V
+WROC

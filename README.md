@@ -29,6 +29,9 @@ curl -X POST localhost:8000/api/tasks -d '{"title":"Port Laravela – ZAM-41","h
 - `$fillable`: kolumna w opisie pola (0 guarded, czyli ignorowane; 1 fillable; 2 tylko przy tworzeniu, potem `The password field is prohibited.`).
 - Zadania należą do użytkownika: `user_id` ustawia kontroler z tokenu, a bramka `TOW` (policy) wpuszcza tylko właściciela.
 - Front (`example/resources/app.js`): logowanie i rejestracja, po zalogowaniu lista moich zadań.
+- Relacje: `hasMany`, `hasOne`, `belongsTo` i eager loading do JSON (`GET /api/user` zwraca użytkownika z `"tasks":[...]`).
+- Wolne wiersze: usunięty wiersz zwalnia slot na bębnie, a id dalej rośnie (autoincrement).
+- Komendy aplikacji (`routes/console.php`): `./sakosan app:report [id]`.
 
 ## Hash::make w SAKO
 
@@ -128,6 +131,25 @@ CALKOWITE : TSK(), LGN(), LGO(), CUR(), PWD(), PUB(), ATH(), SLF(), TOW()
 
 Modelu nie da się zapisać jako liczby, więc `DBQ` zapisuje na bębnie numer tabeli i układ pól. Dalsze kroki potrzebują już tylko liczb. Tekst jest porównywany po pierwszych 3 znakach, a sortowanie jest stabilne.
 
+**Relacje** to, jak w Laravelu, zwykłe zapytania (`framework/query.sako`):
+
+```
+(*L, N) = HMN(TSK(), 4, ID)        K) $user->tasks: tasks.user_id (pole 4) = id
+(A) = HON(TSK(), 4, ID)            K) hasOne: pierwszy albo 0
+(B) = BLT(TSK(), A, 4, USR())      K) $task->user: adres użytkownika albo 0
+( )=JHM(USR(), BA, TSK(), 4)       K) {"id":1,...,"tasks":[...]}  (load('tasks'))
+```
+
+**Komendy aplikacji** (`example/console.sako`, odpowiednik `routes/console.php`): `( )=CMD(SYGNATURA(), OBSŁUGA())`. Sygnatura to model bez tabeli, którego nazwa jest nazwą komendy (`app:report`), a `ARG(K)` daje K-ty argument jako liczbę. `sakosan` przekazuje komendę aplikacji tak samo jak treść żądania HTTP:
+
+```
+$ ./sakosan app:report
+    1  Ada (ada@zam41.pl):   2 zadań, zrobione   1, godzin  +5.00
+    2  Jan (jan@zam41.pl):   0 zadań, zrobione   0, godzin  +0.00
+$ ./sakosan app:nic
+  ERROR  Command "app:nic" is not defined.
+```
+
 **Kontroler** dostaje `( )=C(MODEL(), A, R)`: `A` to adres na bębnie obiektu z `/{id}` (0 bez id), `R` to adres obiektu zbudowanego z treści żądania. Zmiennych globalnych w SAKO nie ma, więc wspólny jest tylko bęben.
 
 **Bęben** (64k słów, `database/beben.bin`):
@@ -144,7 +166,7 @@ Modelu nie da się zapisać jako liczby, więc `DBQ` zapisuje na bębnie numer t
 | 400–455 | stan query buildera |
 | 512–575 | obiekt z żądania (słowo 1: maska przysłanych pól) |
 | 1024–5119 | bajty żądania |
-| 8192·T | tabela T (1 users, 2 sessions, 3+ aplikacja): slot 0 nagłówek (T, następne id), sloty 1–127 po 64 słowa |
+| 8192·T | tabela T (1 users, 2 sessions, 3+ aplikacja): slot 0 nagłówek (T, następne id), sloty 1–127 po 64 słowa; id to pole 0, a nie numer slotu (`FND`, `NEW`) |
 
 Obiekt: `[typ, maska, pole 0 (id), pole 1, …]`, CALKOWITE 1 słowo, ULAMKOWE 2, TEKST 1 + długość (kody Unicode).
 
@@ -153,7 +175,8 @@ Obiekt: `[typ, maska, pole 0 (id), pole 1, …]`, CALKOWITE 1 słowo, ULAMKOWE 2
 ```
 framework/        kod frameworka (kernel, routing, schema, query, json, http, kontrolery, cgi),
                   models/ (users, sessions) i database/migrations/
-example/          przykładowa aplikacja: api.sako, models, controllers, database/migrations, resources
+example/          przykładowa aplikacja: api.sako, console.sako, models, controllers, gates, commands,
+                  database/migrations, resources
 app/              Twoja aplikacja (osobne repozytorium, w .gitignore); bez niej buduje się example/
 public/           DocumentRoot: index.html, .htaccess, index.cgi, resources/ (kopia z aplikacji)
 database/         beben.bin
@@ -165,7 +188,7 @@ sakosan           artisan: make build + polecenie na wejście aplikacji
 ## Ograniczenia (na razie)
 
 - Nazwy podprogramów mają 3 znaczące znaki, zmiennych 4. Stąd `TSK`, `IDX`, `TUP`.
-- Tabela ma 127 wierszy, a usunięte id nie wracają. Treść żądania do 4096 bajtów.
+- Tabela ma 127 żywych wierszy; wolne sloty wracają do użytku, id nie. `find` przegląda całą tabelę (127 slotów). Treść żądania do 4096 bajtów.
 - Liczby ułamkowe w JSON mają 4 miejsca po kropce; brak wykładnika w parserze.
 - Napisy: `\uXXXX` w wejściu daje `?`, znaki spoza BMP też.
 - Jedno żądanie naraz: bęben jest blokowany na czas działania programu.
