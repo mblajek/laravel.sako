@@ -1,0 +1,117 @@
+K) ================================================================
+K) WIDOKI (JAK RESOURCES/VIEWS W LARAVELU): HTML PROSTO Z TEKST.
+K) ZNAK < NA BRZEGU WIERSZA TEKST JEST NIEZNACZACY, WIEC WIERSZE ZACZYNAJACE
+K) SIE ZNACZNIKIEM DOSTAJA GO Z PRINT_CHAR(60).
+K) ================================================================
+K) WSPOLNY POCZATEK STRONY: DOCTYPE, TYTUL I STYL W BARWACH LARAVELA
+PODPROGRAM : ( )=HTO(X)
+CALKOWITE : X
+( )=PCH(60)
+TEKST
+!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Laravel SAKO</title>
+( )=PCH(60)
+TEKST
+style>:root{--bg:#fdfdfc;--ink:#1b1b18;--muted:#706f6c;--line:#e3e3e0;--panel:#fff;--red:#f53003;--soft:#fff2f2}
+TEKST
+@media (prefers-color-scheme:dark){:root{--bg:#0a0a0a;--ink:#ededec;--muted:#a1a09a;--line:#3e3e3a;--panel:#161615;--red:#ff4433;--soft:#1d0002}}
+TEKST
+*{box-sizing:border-box}body{margin:0;min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1.5rem;padding:1.5rem;background:var(--bg);color:var(--ink);font:15px/1.55 ui-sans-serif,system-ui,sans-serif}
+TEKST
+a{color:var(--red);text-underline-offset:4px}.mono{font-family:ui-monospace,Menlo,Consolas,monospace}.muted{color:var(--muted)}
+TEKST
+.card{background:var(--panel);border-radius:.6rem;box-shadow:inset 0 0 0 1px var(--line)}
+TEKST
+.up{text-align:center;padding:2.5rem 3.5rem}.ok{width:3rem;height:3rem;margin:0 auto 1rem;border-radius:50%;background:#dcfce7;color:#16a34a;display:grid;place-items:center;font-size:1.4rem}
+TEKST
+.hero{display:grid;grid-template-columns:1fr 1fr;max-width:56rem;width:100%;overflow:hidden}.text{padding:2.5rem 3rem}
+TEKST
+h1{font-size:1.05rem;font-weight:500;margin:0 0 .25rem}h2{font-size:1.1rem;font-weight:500;margin:0}p{margin:.4rem 0 0}
+TEKST
+ol{list-style:none;padding:0;margin:1.25rem 0 1.75rem;display:grid;gap:.9rem}li{display:flex;gap:.75rem;align-items:baseline}
+TEKST
+li b{flex:none;width:1.4rem;height:1.4rem;border-radius:50%;border:1px solid var(--line);display:grid;place-items:center;font-size:.75rem;font-weight:500}
+TEKST
+.btn{display:inline-block;background:var(--ink);color:var(--bg);padding:.45rem 1.1rem;border-radius:.3rem;text-decoration:none;font-weight:500}
+TEKST
+.art{background:var(--soft);display:flex;flex-direction:column;justify-content:center;align-items:center;padding:2.5rem 1.5rem;gap:.35rem}
+TEKST
+.logo{font:700 4.2rem/1 ui-monospace,Menlo,Consolas,monospace;letter-spacing:.06em;color:var(--red)}.tag{color:var(--red);opacity:.8;font-size:.8rem;letter-spacing:.3em}
+TEKST
+.drum{margin-top:1.4rem;font-size:.8rem;color:var(--muted);text-align:center}footer{font-size:.8rem;color:var(--muted)}
+TEKST
+@media (max-width:44rem){.hero{grid-template-columns:1fr}.art{order:-1}.text{padding:2rem 1.5rem}}
+( )=PCH(60)
+TEKST
+/style></head><body>
+WROC
+K) UPH: GET /UP -- HEALTH CHECK (W LARAVELU 11 WIDOK HEALTH-UP)
+PODPROGRAM : ( )=UPH(X)
+CALKOWITE : X, CNT
+CZYTAJ Z BEBNA OD 1 : CNT
+( )=HTH(200)
+( )=HTO(X)
+( )=PCH(60)
+TEKST
+div class="card up"><div class="ok">
+( )=PCH(10003)
+( )=PCH(60)
+TEKST
+/div><h2>Application up</h2><p>HTTP request received.</p>
+( )=PCH(60)
+TEKST
+p class="muted">Response rendered by SAKO on the ZAM-41 (request no.
+SPACJA 1
+( )=PDG(CNT, 1)
+TEKST
+).</p></div></body></html>
+WROC
+K) WLC: GET / -- STRONA POWITALNA (W LARAVELU WELCOME.BLADE.PHP)
+PODPROGRAM : ( )=WLC(X)
+CALKOWITE : X, CNT, DN, I, W, USED
+CZYTAJ Z BEBNA OD 1 : CNT
+CZYTAJ Z BEBNA OD 9 : DN
+USED = 0
+*) CZYTAJ Z BEBNA OD 8192+64◊I : W
+GDY W = 0 : 1, INACZEJ 2
+2) USED = USED + 1
+1) POWTORZ : I=0(1)895
+( )=HTH(200)
+( )=HTO(X)
+( )=PCH(60)
+TEKST
+main class="card hero"><div class="text"><h1>Let's get started</h1>
+( )=PCH(60)
+TEKST
+p class="muted">Laravel SAKO has an incredibly small ecosystem. We suggest starting with the following.</p><ol>
+( )=PCH(60)
+TEKST
+li><b>1</b><span>Read the <a href="https://github.com/mblajek/laravel.sako#readme">Documentation</a></span></li>
+( )=PCH(60)
+TEKST
+li><b>2</b><span>Meet the interpreter: <a href="https://github.com/mblajek/sako.rs">sako.rs</a>, SAKO for the ZAM-41 (1962)</span></li>
+( )=PCH(60)
+TEKST
+li><b>3</b><span>Try the REST API: <a href="/up">/up</a>, <span class="mono">sakosan route:list</span></span></li></ol>
+( )=PCH(60)
+TEKST
+a class="btn" href="/app">Example application</a></div>
+( )=PCH(60)
+TEKST
+div class="art"><div class="logo">SAKO</div><div class="tag mono">LARAVEL ZAM-41</div><div class="drum mono">requests served:
+SPACJA 1
+( )=PDG(CNT, 1)
+( )=PCH(60)
+TEKST
+br>drum rows used:
+SPACJA 1
+( )=PDG(USED, 1)
+TEKST
+/896
+GDY DN = 1 : 3, INACZEJ 4
+3) ( )=PCH(60)
+TEKST
+br>maintenance mode
+4) ( )=PCH(60)
+TEKST
+/div></div></main><footer class="mono">Laravel SAKO v1.0 (SAKO, ZAM-41 dialect)</footer></body></html>
+WROC

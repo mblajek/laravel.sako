@@ -1,0 +1,27 @@
+K) ================================================================
+K) SYGNATURY KOMEND FRAMEWORKA (MODELE BEZ TABELI, JAK W APLIKACJI)
+K) ================================================================
+PODPROGRAM : ISG(K)
+CALKOWITE : ISG, K, H, P, SCM()
+TABLICA (21) : H
+POLA=1 TABELA=0 POJEMNOSC=0 0 0 0 0 0 0
+NAZWA=7 I=105 N=110 S=115 P=112 I=105 R=114 E=101 0 0 0 0 0
+*
+TABLICA (0, 21) : P
+ID: TYP=1 DL=0 W=0 REQ=0 MINF=0 MIN=0 MAXF=0 MAX=0 FILL=0
+       NAZWA=2 I=105 D=100 0 0 0 0 0 0 0 0 0 0
+*
+ISG() = SCM(*H, *P, K)
+WROC
+PODPROGRAM : PSG(K)
+CALKOWITE : PSG, K, H, P, SCM()
+TABLICA (21) : H
+POLA=1 TABELA=0 POJEMNOSC=0 0 0 0 0 0 0
+NAZWA=4 P=112 A=97 I=105 L=108 0 0 0 0 0 0 0 0
+*
+TABLICA (0, 21) : P
+ID: TYP=1 DL=0 W=0 REQ=0 MINF=0 MIN=0 MAXF=0 MAX=0 FILL=0
+       NAZWA=2 I=105 D=100 0 0 0 0 0 0 0 0 0 0
+*
+PSG() = SCM(*H, *P, K)
+WROC

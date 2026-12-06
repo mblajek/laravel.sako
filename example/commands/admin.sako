@@ -19,7 +19,11 @@ MAUI = 1
 MUNM = 1
 MUEM = 2
 CALKOWITE : X, USR(), ADM(), ARG(), ID, BA, B, T, MSK
-ID = ARG(1)
+GDY X = 1 : 90, INACZEJ 91
+90) TEKST
+Grant the admin role to a user: app:admin <id>
+WROC
+91) ID = ARG(1)
 LINIA
 SPACJA 2
 GDY ID > 0 : 1, INACZEJ 8

@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Laravel SAKO: sakosan (artisan). Każde polecenie to `make build` i wysłanie
 # polecenia na wejście skompilowanej aplikacji, która sama je wykonuje.
+# Nazwy komend można skracać jak w artisanie (Symfony Console): mak:mig, abo, r:l.
 set -euo pipefail
 cd "$(dirname "$0")"
 
@@ -10,41 +11,95 @@ if ! command -v "${SAKO:-sako}" >/dev/null 2>&1; then
 fi
 
 export LC_ALL=C
-run() {
-    make -s build >/dev/null
-    printf '%s\n' "$1" | ./application | awk -v raw=1 -f framework/cgi/decode.awk
+decode() { awk -v raw=1 -f framework/cgi/decode.awk; }
+built=
+build() { [ -n "$built" ] || { make -s build >/dev/null; built=1; }; }
+run() { build; printf '%s\n' "$1" | ./application | decode; }
+# Komenda z CMD (framework i console.sako): nazwa z argumentami jako bajty, jak treść żądania HTTP.
+cmd() {
+    build
+    { echo CMD; printf '%s' "$*" | od -An -v -tu1 | awk '
+        { for (i = 1; i <= NF; i++) b[n++] = $i }
+        END { print n + 1; for (i = 0; i < n; i++) printf "%s ", b[i]; print 0; print "*" }'
+    } | ./application | decode
 }
 
-case "${1:-list}" in
+# Komendy obsługiwane tutaj albo przez polecenia jądra (nazwa, opis).
+builtin_commands() {
+    cat <<'EOF'
+about           Display basic information about your application
+build           Glue the sources together and build ./application (sako -z)
+down            Put the application into maintenance mode (503)
+list            List commands
+migrate         Run the database migrations (on the drum)
+migrate:fresh   Drop all tables and re-run all migrations
+route:list      List all registered routes
+test            Run the application tests (make test)
+up              Bring the application out of maintenance mode
+EOF
+}
+# Wszystkie komendy: wbudowane i te, które aplikacja wypisuje sama (LIST, tryb 4).
+all_commands() {
+    { builtin_commands; run LIST | sed 's/^ *//' | grep -v '^$'; } \
+        | awk '{ n = $1; ns = index(n, ":") ? substr(n, 1, index(n, ":") - 1) : ""; print ns "\t" n "\t" $0 }' \
+        | sort -t "$(printf '\t')" -k1,1 -k2,2 | cut -f3-
+}
+
+usage() {
+    echo "Laravel SAKO Framework 1.0 (SAKO, ZAM-41 dialect)"
+    echo
+    echo "Usage:"
+    echo "  sakosan <command> [arguments]"
+    echo
+    echo "Available commands:"
+    all_commands | awk '
+        { name = $1; desc = substr($0, index($0, $2)) }
+        { ns = (index(name, ":") ? substr(name, 1, index(name, ":") - 1) : "") }
+        ns != "" && ns != last { print " " ns; last = ns }
+        { printf "  %-18s %s\n", name, desc }'
+}
+
+# Skrót -> pełna nazwa: każdy człon to początek członu nazwy (mak:mig -> make:migration).
+resolve() {
+    local want=$1 names matches
+    names=$(all_commands | awk '{ print $1 }')
+    if grep -qx -- "$want" <<<"$names"; then echo "$want"; return; fi
+    matches=$(awk -v w="$want" '
+        BEGIN { n = split(w, p, ":") }
+        { k = split($1, q, ":"); if (k != n) next
+          for (i = 1; i <= n; i++) if (index(q[i], p[i]) != 1) next
+          print $1 }' <<<"$names")
+    case $(grep -c . <<<"$matches") in
+        1) echo "$matches" ;;
+        0) printf '\n  ERROR  Command "%s" is not defined.\n\n' "$want" >&2; exit 1 ;;
+        *) printf '\n  ERROR  Command "%s" is ambiguous. Did you mean one of these?\n\n' "$want" >&2
+           sed 's/^/    /' <<<"$matches" >&2; echo >&2; exit 1 ;;
+    esac
+}
+
+name=${1:-list}
+[ $# -gt 0 ] && shift
+name=$(resolve "$name")
+case $name in
+    list)           usage ;;
+    build)          make -s build ;;
     migrate)        run MIGRATE ;;
     migrate:fresh)  run MIGRATE:FRESH ;;
     route:list)     run ROUTE:LIST ;;
     down)           run DOWN ;;
     up)             run UP ;;
     about)          run ABOUT ;;
-    build)          make -s build ;;
-    *:*)            # komenda aplikacji (console.sako): bajty jak treść żądania HTTP
-        make -s build >/dev/null
-        { echo CMD; printf '%s' "$*" | od -An -v -tu1 | awk '
-            { for (i = 1; i <= NF; i++) b[n++] = $i }
-            END { print n + 1; for (i = 0; i < n; i++) printf "%s ", b[i]; print 0; print "*" }'
-        } | ./application | awk -v raw=1 -f framework/cgi/decode.awk ;;
-    *)
-        cat <<'EOF'
-Laravel SAKO (ZAM-41)
-
-Usage:
-  sakosan <command>
-
-Available commands:
-  build          Skleja źródła i buduje ./application (sako -z)
-  migrate        Run the database migrations (na bębnie)
-  migrate:fresh  Drop all tables and re-run all migrations
-  route:list     List all registered routes
-  down           Put the application into maintenance mode (503)
-  up             Bring the application out of maintenance mode
-  about          Display basic information about your application
-  app:*          Komendy aplikacji z console.sako (np. app:report [id])
-EOF
-        ;;
+    test)           make -s test ;;
+    inspire)        cmd inspire "$RANDOM" ;;
+    pail)           # jak php artisan pail: 10 ostatnich wpisów, potem nowe co sekundę (Ctrl+C kończy)
+        seen=0; last=1
+        printf '\n   INFO  Tailing application logs. Press Ctrl+C to exit\n\n'
+        while :; do
+            out=$(cmd pail "$seen" "$last")
+            grep -v '^#PAIL' <<<"$out" | grep . || true
+            seen=$(awk '$1 == "#PAIL" { print $2 }' <<<"$out")
+            last=0
+            sleep 1
+        done ;;
+    *)              cmd "$name" "$@" ;;
 esac

@@ -1,12 +1,25 @@
 K) ================================================================
 K) KONSOLA: ( )=CMD(SYGNATURA(), OBSLUGA())   ~ ARTISAN::COMMAND(...)
 K) SYGNATURA TO MODEL BEZ TABELI: JEGO NAZWA TO NAZWA KOMENDY (NP.
-K) APP:REPORT). OBSLUGA TO ( )=H(0). ARGUMENTY: ARG(K) -> K-TA LICZBA.
+K) APP:REPORT). OBSLUGA TO ( )=H(0); ( )=H(1) WYPISUJE TYLKO OPIS KOMENDY
+K) (DO SAKOSAN LIST, TRYB 4). ARGUMENTY: ARG(K) -> K-TA LICZBA.
 K) ================================================================
 PODPROGRAM : ( )=CMD(S(), H())
-CALKOWITE : S(), HAND, L, I, C, ONE, B
+CALKOWITE : S(), HAND, L, I, C, ONE, B, MODE
 BLOK (63) : B
-CZYTAJ Z BEBNA OD 11 : HAND
+CZYTAJ Z BEBNA OD 14 : MODE
+GDY MODE = 4 : 7, INACZEJ 8
+K) LISTA: NAZWA, WYROWNANIE DO 18 ZNAKOW, OPIS
+7) SPACJA 2
+L = S(10)
+*) ( )=PCH(S(11+I))
+POWTORZ : I=0(1)L-1
+SPACJA 18 - L
+ONE = 1
+( )=H(ONE)
+LINIA
+WROC
+8) CZYTAJ Z BEBNA OD 11 : HAND
 GDY HAND = 1 : 9, INACZEJ 1
 1) CZYTAJ Z BEBNA OD 1024 : *B
 L = S(10)
@@ -48,6 +61,113 @@ J = J + 1
 6) I = I + 1
 SKOCZ DO 1
 8) ARG() = V
+WROC
+K) INSPIRE: PHP ARTISAN INSPIRE -- LOSOWY CYTAT (ARGUMENT 1 TO LOS OD SAKOSAN)
+PODPROGRAM : ( )=INS(X)
+CALKOWITE : X, R, ARG()
+GDY X = 1 : 90, INACZEJ 1
+90) TEKST
+Display an inspiring quote
+WROC
+1) R = MOD(ARG(1), 8)
+LINIA
+SPACJA 2
+( )=PCH(8220)
+SPACJA 1
+SKOCZ WEDLUG R : 10, 11, 12, 13, 14, 15, 16, 17
+10) TEKST
+There are no globals. There is only the drum.
+SKOCZ DO 20
+11) TEKST
+Four characters ought to be enough for any variable name.
+SKOCZ DO 20
+12) TEKST
+Simplicity is prerequisite for reliability.
+SKOCZ DO 20
+13) TEKST
+Make it work, make it right, make it fast.
+SKOCZ DO 20
+14) TEKST
+The best ORM is a drum and a good memory.
+SKOCZ DO 20
+15) TEKST
+Write once, punch twice.
+SKOCZ DO 20
+16) TEKST
+Every request deserves a fresh interpreter.
+SKOCZ DO 20
+17) TEKST
+Recursion is not supported. Neither is regret.
+20) SPACJA 1
+( )=PCH(8221)
+LINIA
+SPACJA 2
+( )=PCH(8212)
+SPACJA 1
+SKOCZ WEDLUG R : 30, 31, 32, 33, 34, 35, 36, 37
+30) TEKST
+Laravel SAKO
+SKOCZ DO 40
+31) TEKST
+SAKO translator, 1962
+SKOCZ DO 40
+32) TEKST
+Edsger W. Dijkstra
+SKOCZ DO 40
+33) TEKST
+Kent Beck
+SKOCZ DO 40
+34) TEKST
+ZAM-41 operator manual, probably
+SKOCZ DO 40
+35) TEKST
+Instytut Maszyn Matematycznych, probably
+SKOCZ DO 40
+36) TEKST
+Apache, mod_cgid
+SKOCZ DO 40
+37) TEKST
+Laravel SAKO
+40) LINIA 2
+WROC
+K) PAIL: PHP ARTISAN PAIL -- WPISY LOGU Z TASMY H JAK W LARAVEL.LOG.
+K) ARGUMENT 1: ILE WPISOW JUZ POKAZANO (SAKOSAN PAIL PYTA CO SEKUNDE),
+K) ARGUMENT 2 = 1: TYLKO 10 OSTATNICH. NA KONCU "#PAIL N" (LICZBA WPISOW) DLA SAKOSAN.
+PODPROGRAM : ( )=TAI(X)
+CALKOWITE : X, TH, E, K, LAST, N, I, ARG()
+BLOK (47) : E
+GDY X = 1 : 90, INACZEJ 1
+90) TEKST
+Tail the application logs (tape H)
+WROC
+1) TH = 7
+K = ARG(1)
+LAST = ARG(2)
+N = 0
+ZNAJDZ TH : LOGS
+GDY CHR(TH) = 0 : 2, INACZEJ 8
+K) NAJPIERW LICZYMY WPISY (DLA 10 OSTATNICH I PO ROTACJI ZBIORU)
+2) POBIERZ TH : E
+GDY CHR(TH) = 0 : 21, INACZEJ 3
+21) N = N + 1
+SKOCZ DO 2
+3) GDY LAST = 1 : 31, INACZEJ 32
+31) K = N - 10
+32) GDY K > N : 33, INACZEJ 34
+33) K = 0
+34) GDY 0 > K : 33, INACZEJ 35
+35) ZNAJDZ TH : LOGS
+I = 0
+4) POBIERZ TH : E
+GDY CHR(TH) = 0 : 41, INACZEJ 8
+41) GDY I > K-1 : 42, INACZEJ 43
+42) ( )=PLE(*E)
+43) I = I + 1
+SKOCZ DO 4
+8) TEKST
+#PAIL
+DRUKUJ (6) : N
+LINIA
 WROC
 K) ABOUT: SAKOSAN ABOUT -- JAK PHP ARTISAN ABOUT
 PODPROGRAM : ( )=ABT(X)

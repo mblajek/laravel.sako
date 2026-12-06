@@ -1,3 +1,9 @@
-# Laravel SAKO: zapytania API idą do operatora ZAM-41, reszta to zwykłe pliki z public/.
+# Laravel SAKO: wszystko, co dynamiczne, idzie do operatora ZAM-41 (index.cgi),
+# reszta to zwykłe pliki z public/ (resources/ kopiowane z app/ albo example/).
+DirectoryIndex index.cgi
 RewriteEngine On
+RewriteRule ^$ index.cgi [L]
+RewriteRule ^up$ index.cgi [L]
 RewriteRule ^api(/|$) index.cgi [L]
+# Aplikacja przykładowa (SPA z resources/index.html)
+RewriteRule ^app/?$ resources/index.html [L]

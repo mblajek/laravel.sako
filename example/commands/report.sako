@@ -24,7 +24,11 @@ MUEM = 2
 CALKOWITE : X, USR(), TSK(), ARG(), ONLY, NU, NT, I, J, BA, TA, ID, DN, D
 CALKOWITE : OD, OH, LU, LT, PA
 BLOK (127) : LU, LT
-ONLY = ARG(1)
+GDY X = 1 : 90, INACZEJ 91
+90) TEKST
+Print a task report for all users (or for one: app:report <id>)
+WROC
+91) ONLY = ARG(1)
 (OD) = FOF(TSK(), MTDN)
 (OH) = FOF(TSK(), MTHR)
 ( )=DBQ(USR())
