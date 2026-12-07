@@ -5,7 +5,8 @@ function u8(c) {
     if (c == 0) return ""
     if (c < 128) return sprintf("%c", c)
     if (c < 2048) return sprintf("%c%c", 192 + int(c / 64), 128 + c % 64)
-    return sprintf("%c%c%c", 224 + int(c / 4096), 128 + int(c / 64) % 64, 128 + c % 64)
+    if (c < 65536) return sprintf("%c%c%c", 224 + int(c / 4096), 128 + int(c / 64) % 64, 128 + c % 64)
+    return sprintf("%c%c%c%c", 240 + int(c / 262144), 128 + int(c / 4096) % 64, 128 + int(c / 64) % 64, 128 + c % 64)
 }
 !raw && !body { print; if ($0 == "") body = 1; next }
 {

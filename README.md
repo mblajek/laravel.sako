@@ -38,6 +38,8 @@ curl -X POST localhost:8000/api/tasks -d '{"title":"Laravel port – ZAM-41","ho
 - Query string like `spatie/laravel-query-builder` plus `->paginate()`: `GET /api/users?filter[name]=ł&sort=-created_at&page=2&per_page=10` returns `{"data":[…],"links":{…},"meta":{"current_page":2,…,"total":40}}`. Text filters are case-insensitive "contains", Polish letters included; several filters combine with AND.
 - Relations: `hasMany`, `hasOne`, `belongsTo` and eager loading into JSON (`GET /api/user` returns the user with `"tasks":[...]`).
 - One row pool on the drum (896 × 64 words) shared by all tables. Long objects take continuation rows when they do not fit: `description` holds 400 characters. A deleted object frees its rows, and ids keep growing (autoincrement).
+- Two text types. `TEKST` (type 3) is UTF-24: one Unicode code point per 24-bit word (21 bits cover all of Unicode, emoji included), so a field of N characters takes exactly 1 + N words and never fails on exotic characters. `BAJTY` (type 6, bytes) holds characters 0–255 packed three per word, for emails, codes and tokens; anything else is a 422 with the message of Laravel's `ascii` rule (`… must only contain single-byte alphanumeric characters and symbols.`). With the email in bytes a user fits in one drum row. The byte packing and UTF-8 ↔ UTF-24 helpers live in `framework/text.sako` (the log uses them too).
+- JSON strings take full Unicode: 4-byte UTF-8 and `\uXXXX` escapes, surrogate pairs (`\ud83d\ude80` → 🚀) included.
 - Framework migrations: `users` and `sessions` (tables 1 and 2), before the application's migrations.
 - A missing table: `500 SQLSTATE[HY000]: General error: 1 no such table: tasks`.
 - Full UTF-8 in strings (up to U+FFFF), although KW6 only has upper-case letters: SAKO receives bytes as numbers and returns characters as numbers.
@@ -50,14 +52,15 @@ curl -X POST localhost:8000/api/tasks -d '{"title":"Laravel port – ZAM-41","ho
 
 **Console (`sakosan`)**
 - `sakosan` is just the operator: it builds `./application` and feeds it `CMD`, two random numbers, the time and the command's bytes. Every command (framework and application) registers itself in SAKO with `( )=CMD(SIGNATURE(), HANDLER())`; matching names and artisan-style abbreviations (`abo` → `about`, `mak:mod` → `make:model`, `mi:` → `Did you mean one of these?`), `list` with namespaces, descriptions and `Command "x" is not defined.` are all computed by the SAKO program in several passes. The operator only does what SAKO cannot: it writes files (`#FILE`) and runs `make test` (`#OPERATOR TEST`).
-- `./sakosan migrate` like Laravel: `INFO  Nothing to migrate.` or only the pending migrations with `DONE`; `migrate:status` with a `Batch / Status` column (`[2] Ran`, `Pending`); `migrate:fresh` with `Dropping all tables`. Migrations are still fragments of the main program; `make build` (`framework/cgi/migrations.awk`) wraps each `( )=SCH(…)` in the `MIG` migrator with a generated subroutine that prints the migration's name.
-- The log is on magnetic tape H: every request is one tape block, rotated like the `daily` channel over a set of 10 reels with 100 entries each. `./sakosan pail [N]` prints the last N entries (20 by default) across reels in `laravel.log` format (`[2026-12-06 20:43:52] local.WARNING: GET /api/nope 404 {"user_id":8}`). No live follow: a running program holds the lock on the tape and the drum.
+- A real `migrations` table (table 20), like Laravel's but with `created_at` / `updated_at`. A migration does not know its own name, so its key is two numbers from the file name: `2026_12_06_151934_…` → date `261206`, time `151934`. `make build` (`framework/cgi/migrations.awk`) wraps every migration file in the migrator: `( )=MGB(261206, 151934, M02())`, the migration's own code, `( )=MGE(…)`. So a migration can be any SAKO code, not just `Schema::create`.
+- `./sakosan migrate` like Laravel: `INFO  Nothing to migrate.` or only the pending migrations with `DONE`; `migrate:status` with `Ran at / Batch / Status` (`2026-12-07 00:41:36 [1] Ran`, `Pending`); `migrate:fresh` drops every table and runs everything again.
+- The log is on magnetic tape H: every request is one 27-word tape block (the path packed three bytes per word), rotated like the `daily` channel over a set of 10 reels with 1000 entries each (about 86 KB of a reel's ten million characters; a request takes the same ~40 ms with a full reel). `./sakosan pail [N]` prints the last N entries (20 by default) across reels in `laravel.log` format (`[2026-12-06 20:43:52] local.WARNING: GET /api/nope 404 {"user_id":8}`). No live follow: a running program holds the lock on the tape and the drum.
 - `./sakosan make:model Post` and `make:migration create_posts_table`: SAKO writes SAKO code (a model with `id`, `name`, `created_at`, `updated_at` and a migration with the date in its name), and `sakosan` saves the files. Names that are not a valid class name or table name are rejected.
 - Application commands (`routes/console.php`): `./sakosan app:report [id]`, `./sakosan app:admin <id> [--revoke]`. Also `./sakosan inspire`.
 - Tests in SAKO: `make test` (or `./sakosan test`) appends `framework/tests` and `<app>/tests` to `./application-dev`, which embeds `sako-dev.ini` (its own drum `database/beben-dev.bin` and tape `var/log/laravel-dev.tape`, like `.env.testing`), and prints the result like Pest (`PASS`, `✓`, `Failed asserting that 3 is identical to 4.`, `Tests: 13 passed (42 assertions)`).
 
 **Front end**
-- No dependencies (`example/resources/`, served at `/app`): sign-in and registration, my tasks with stats, filters, editing and descriptions, password change, maintenance screen. An admin gets the user list (sortable columns, also by task count, filters in the header, pages) and a user page laid out like Jetstream's profile: profile, admin role, a new password without the old one (admins only) and account deletion. Forms have no browser validation: 422 errors come from SAKO and show next to the fields.
+- No dependencies (`example/resources/`, served at `/app`, in English): every screen has its own URL (`/app?done=0`, `/app/users?sort=-tasks_count&page=2`, `/app/users/5`), back and forward work, and the logo leads to the welcome page at `/`. Sign-in and registration, my tasks with stats, filters, editing and descriptions, password change, maintenance screen. An admin gets the user list (sortable columns, also by task count, filters in the header, pages) and a user page laid out like Jetstream's profile: profile, admin role, a new password without the old one (admins only) and account deletion. Forms have no browser validation: 422 errors come from SAKO and show next to the fields.
 
 ## Hash::make in SAKO
 
@@ -110,7 +113,7 @@ KONIEC
 |---|---|
 | 0, 1 | number of fields, table number on the drum |
 | 10, 11… | length and letters (ASCII) of the API name |
-| 100(J+1) | type of field J: 1 CALKOWITE (integer), 2 ULAMKOWE (float), 3 TEKST (text), 4 password (hashed, hidden), 5 timestamp |
+| 100(J+1) | type of field J: 1 CALKOWITE (integer), 2 ULAMKOWE (float), 3 TEKST (UTF-24 text), 4 password (hashed, hidden), 5 timestamp, 6 BAJTY (bytes 0–255) |
 | +1, +2 | text length, second dimension (password: cost; timestamp: 1 on create, 2 also on update; integer: parent table, i.e. a foreign key, negative for cascade) |
 | +3 | rules: 1 required (missing on POST/PUT or empty text → 422), 2 unique, 3 both |
 | +4, +5 / +6, +7 | has min, min / has max, max (for text, min is the length) |
@@ -199,8 +202,8 @@ Being an admin is the application's business, not the framework's: the example h
 | 88, 90 | time from the operator (seconds since 1970, a float), hash of the client's IP address |
 | 92–98 | console: command counter, exact match, number of abbreviation matches, last match, chosen one, kernel action; current log reel |
 | 100–300 | path |
-| 318–340 | migrator: mode, pending count, last batch, 320+T batch of table T |
-| 340+T, 360+T | table T exists, next id of table T (1 users, 2 sessions, 3+ application) |
+| 316–320 | migrator: migrations table created in this run, run this migration, mode, pending count, current batch |
+| 340+T, 360+T | table T exists, next id of table T (1 users, 2 sessions, 3+ application, 20 migrations) |
 | 512–1023 | request object (word 1: mask of the fields sent); zeroed after the request |
 | 1024–5119 | request bytes; zeroed after the request |
 | 5120 | plaintext password for `Hash::make` after validation; zeroed after the request |
@@ -212,14 +215,14 @@ Being an admin is the application's business, not the framework's: the example h
 | 8104–8191 | test counters (`./application-dev` only) |
 | 8192–65535 | pool of 896 rows × 64 words shared by all tables |
 
-An object, logically: `[table, mask, field 0 (id), field 1, …]`; CALKOWITE takes 1 word, ULAMKOWE 2, TEKST 1 + length (Unicode code points), a password 7.
+An object, logically: `[table, mask, field 0 (id), field 1, …]`; CALKOWITE takes 1 word, ULAMKOWE 2, a password 7, TEKST 1 + its length (one code point per word), BAJTY 1 + length/3.
 
-A pool row: word 0 is `T` (head of an object of table T), `-T` (continuation) or 0 (free); word 63 is the address of the next row. The head carries logical words 0–62, each continuation the next 62. `LAD(A, OFF)` turns a logical offset into an address along the chain. `LAW` does the same for writing and appends the first free row when the chain ends. `ORD`/`OWR` read and write longer fields. Numbers and passwords never cross a row boundary (`FOF` aligns them), text does. A short task takes 1 row, a 350-character description takes 7.
+A pool row: word 0 is `T` (head of an object of table T), `-T` (continuation) or 0 (free); word 63 is the address of the next row. The head carries logical words 0–62, each continuation the next 62. `LAD(A, OFF)` turns a logical offset into an address along the chain. `LAW` does the same for writing and appends the first free row when the chain ends. `ORD`/`OWR` read and write longer fields. Numbers and passwords never cross a row boundary (`FOF` aligns them), text does. Rows are added only for what is written: a short task takes 1 row, a full 400-byte description 3.
 
 ```
-rows (no, type, next): (0, 1, 1) (1, -1, -)        Ada: the password moved to a continuation
+rows (no, type, next): (0, 1, -)                    Ada: the whole user in one row (email in bytes)
                        (3, 3, -)                    a task without a description
-                       (4, 3, 5) (5, -3, 6) … (10, -3, -)   a 350-character description
+                       (4, 3, 5) (5, -3, 6) (6, -3, -)   a 400-byte description
 ```
 
 ## Directories
@@ -245,9 +248,8 @@ sakosan           artisan: the operator (make build, command bytes on the input,
 - The whole database is 896 rows. `find` and queries scan the whole pool, and a query returns at most 127 objects. An object has at most 512 logical words (that is what the request object holds), a request body 4096 bytes. Shortened text does not return its now unused continuation rows until the object is deleted.
 - Queries: up to 8 conditions, up to 4 text filters of 39 characters, models up to 40 fields (a model description holds a 12-character name). Cascades go one level deep.
 - `make:migration` refers to a model named by the first 3 letters (`create_posts_table` → `POS`), because the model describes the table. A migration without its model does not build.
-- The log keeps 10 reels × 100 entries; the end of the set is found by winding the reel, because `POSUN` past the end of the tape is an error.
+- The log keeps 10 reels × 1000 entries; the end of the set is found by winding the reel, because `POSUN` past the end of the tape is an error.
 - Floats in JSON have 4 decimal places; the parser has no exponent.
-- Strings: `\uXXXX` in the input becomes `?`, and so do characters outside the BMP.
 - One request at a time: the drum is locked while the program runs.
 
 ## Next

@@ -38,14 +38,17 @@ curl -X POST localhost:8000/api/tasks -d '{"title":"Port Laravela – ZAM-41","h
 - Po każdym żądaniu z bębna znika to, co przysłał klient: bajty żądania (z tokenem i treścią), obiekt z żądania i jawne hasło do `Hash::make`.
 - `GET /` to strona powitalna (widok w SAKO, z licznikiem żądań i zajętością bębna), a `GET /up` to health check jak w Laravelu 11.
 - `./sakosan down` / `up` (503 `Service Unavailable` dla wszystkich żądań) i `./sakosan about`.
-- Log na taśmie magnetycznej H: każde żądanie to blok TM, rotowany jak kanał `daily` na komplecie 10 szpul po 100 wpisów, a `./sakosan pail [N]` wypisuje ostatnie N wpisów (domyślnie 20, z kilku szpul) w formacie `laravel.log` (`[2026-12-06 20:43:52] local.WARNING: GET /api/nope 404 {"user_id":8}`). Bez śledzenia na żywo: działający program trzyma blokadę taśmy i bębna.
-- `./sakosan migrate` jak w Laravelu: `INFO  Nothing to migrate.` albo tylko oczekujące migracje z `DONE`; `migrate:status` z kolumną `Batch / Status` (`[2] Ran`, `Pending`); `migrate:fresh` z `Dropping all tables`. Migracje dalej są fragmentami programu głównego, a `make build` (`framework/cgi/migrations.awk`) owija każde `( )=SCH(…)` w migrator `MIG` z podprogramem wypisującym nazwę.
+- Log na taśmie magnetycznej H: każde żądanie to blok TM z 27 słów (ścieżka po 3 bajty w słowie), rotowany jak kanał `daily` na komplecie 10 szpul po 1000 wpisów (około 86 KB z około 10 mln znaków szpuli; żądanie przy pełnej szpuli trwa tak samo, około 40 ms), a `./sakosan pail [N]` wypisuje ostatnie N wpisów (domyślnie 20, z kilku szpul) w formacie `laravel.log` (`[2026-12-06 20:43:52] local.WARNING: GET /api/nope 404 {"user_id":8}`). Bez śledzenia na żywo: działający program trzyma blokadę taśmy i bębna.
+- Prawdziwa tabela `migrations` (tabela 20), jak w Laravelu, tylko z `created_at` / `updated_at`. Migracja nie zna swojej nazwy, więc kluczem są dwie liczby z nazwy pliku: `2026_12_06_151934_…` → data `261206`, godzina `151934`. `make build` (`framework/cgi/migrations.awk`) owija każdy plik migracji w migrator: `( )=MGB(261206, 151934, M02())`, kod migracji, `( )=MGE(…)`. Migracją może więc być dowolny kod SAKO, nie tylko `Schema::create`.
+- `./sakosan migrate` jak w Laravelu: `INFO  Nothing to migrate.` albo tylko oczekujące migracje z `DONE`; `migrate:status` z `Ran at / Batch / Status` (`2026-12-07 00:41:36 [1] Ran`, `Pending`); `migrate:fresh` usuwa wszystkie tabele i wykonuje wszystko od nowa.
 - `sakosan` to sam operator: buduje `./application` i podaje mu `CMD`, liczby losowe, czas i bajty polecenia. Wszystkie komendy (frameworka i aplikacji) zgłaszają się w SAKO przez `( )=CMD(SYGNATURA(), OBSŁUGA())`: dopasowanie nazwy i skrótu jak w artisanie (`abo` → `about`, `mak:mod` → `make:model`, `mi:` → `Did you mean one of these?`), `list` z przestrzeniami nazw, opisy i `Command "x" is not defined.` liczy program SAKO w kilku przebiegach. Operator robi tylko to, czego SAKO nie umie: zapisuje pliki (`#FILE`) i uruchamia `make test` (`#OPERATOR TEST`). Jest też `./sakosan inspire`.
 - `./sakosan make:model Post` i `make:migration create_posts_table`: SAKO pisze kod SAKO (model z polami `id`, `name`, `created_at`, `updated_at` i migrację z datą w nazwie), a `sakosan` zapisuje pliki. Nazwy, które nie są poprawną nazwą klasy albo tabeli, są odrzucane.
 - Testy w SAKO: `make test` (albo `./sakosan test`) dokleja `framework/tests` i `<app>/tests` do `./application-dev` z wbudowanym `sako-dev.ini` (osobny bęben `database/beben-dev.bin` i taśma `var/log/laravel-dev.tape`, jak `.env.testing`) i wypisuje wynik jak Pest (`PASS`, `✓`, `Failed asserting that 3 is identical to 4.`, `Tests: 13 passed (42 assertions)`).
-- Front bez zależności (`example/resources/`, pod `/app`): logowanie i rejestracja, moje zadania ze statystykami, filtrami, edycją i opisem, zmiana hasła, ekran przerwy technicznej. Admin dostaje listę użytkowników (sortowanie po kolumnach, też po liczbie zadań, filtry w nagłówkach, strony) i stronę użytkownika w układzie profilu z Jetstreamu: profil, rola admina, nowe hasło bez starego (tylko admin) i usunięcie konta. Formularze nie mają walidacji przeglądarki: błędy 422 przychodzą z SAKO i pokazują się przy polach.
+- Front bez zależności (`example/resources/`, pod `/app`, po angielsku): każdy ekran ma swój adres (`/app?done=0`, `/app/users?sort=-tasks_count&page=2`, `/app/users/5`), działają wstecz i dalej, a logo prowadzi na stronę powitalną `/`. Logowanie i rejestracja, moje zadania ze statystykami, filtrami, edycją i opisem, zmiana hasła, ekran przerwy technicznej. Admin dostaje listę użytkowników (sortowanie po kolumnach, też po liczbie zadań, filtry w nagłówkach, strony) i stronę użytkownika w układzie profilu z Jetstreamu: profil, rola admina, nowe hasło bez starego (tylko admin) i usunięcie konta. Formularze nie mają walidacji przeglądarki: błędy 422 przychodzą z SAKO i pokazują się przy polach.
 - Relacje: `hasMany`, `hasOne`, `belongsTo` i eager loading do JSON (`GET /api/user` zwraca użytkownika z `"tasks":[...]`).
 - Wspólna pula wierszy na bębnie (896 × 64 słowa) dla wszystkich tabel. Długie obiekty dokładają wiersze-kontynuacje, kiedy się nie mieszczą: `description` ma 400 znaków. Usunięty obiekt zwalnia wiersze, a id dalej rośnie (autoincrement).
+- Dwa typy tekstu. `TEKST` (typ 3) to UTF-24: znak Unicode na 24-bitowe słowo (21 bitów mieści cały Unicode, z emoji), więc pole na N znaków zajmuje dokładnie 1 + N słów i nigdy nie zawodzi na nietypowych znakach. `BAJTY` (typ 6) trzyma znaki 0–255 po 3 w słowie: na e-maile, kody i tokeny; inny znak to 422 z komunikatem reguły `ascii` Laravela (`… must only contain single-byte alphanumeric characters and symbols.`). Z e-mailem w bajtach użytkownik mieści się w jednym wierszu bębna. Pakowanie bajtów i przepakowanie UTF-8 ↔ UTF-24 są w `framework/text.sako` (korzysta z nich też log).
+- Napisy w JSON przyjmują cały Unicode: 4-bajtowe UTF-8 i `\uXXXX`, z parami zastępczymi (`\ud83d\ude80` → 🚀).
 - Komendy aplikacji (`routes/console.php`): `./sakosan app:report [id]`, `./sakosan app:admin <id> [--revoke]`.
 - Pełny UTF-8 w napisach (do U+FFFF), mimo że KW6 zna tylko wielkie litery: SAKO dostaje bajty jako liczby i oddaje znaki jako liczby.
 - Brak tabeli: `500 SQLSTATE[HY000]: General error: 1 no such table: tasks`.
@@ -101,7 +104,7 @@ KONIEC
 |---|---|
 | 0, 1 | liczba pól, numer tabeli na bębnie |
 | 10, 11… | długość i litery (ASCII) nazwy w API |
-| 100(J+1) | typ pola J: 1 CALKOWITE, 2 ULAMKOWE, 3 TEKST, 4 HASŁO (hashed, hidden), 5 CZAS |
+| 100(J+1) | typ pola J: 1 CALKOWITE, 2 ULAMKOWE, 3 TEKST (UTF-24), 4 HASŁO (hashed, hidden), 5 CZAS, 6 BAJTY (0–255) |
 | +1, +2 | długość tekstu, drugi wymiar (hasło: koszt; czas: 1 przy tworzeniu, 2 też przy zmianie; liczba całkowita: tabela rodzica, czyli klucz obcy, ujemna dla cascade) |
 | +3 | reguły: 1 wymagane (brak przy POST/PUT albo pusty tekst → 422), 2 unique, 3 oba |
 | +4, +5 / +6, +7 | czy min, min / czy max, max (dla tekstu min to długość) |
@@ -184,7 +187,7 @@ Bycie adminem to sprawa aplikacji, nie frameworka: przykład ma tabelę `admins`
 | 84, 86 | `?zapytanie`: początek i koniec w bajtach żądania |
 | 88, 90 | czas od operatora (sekundy od 1970, liczba ułamkowa), skrót adresu IP klienta |
 | 92–98 | konsola: licznik zgłoszeń komend, dokładna, ile skrótów, ostatni skrót, wybrana, akcja jądra; bieżąca szpula logu |
-| 318–340 | migrator: tryb, liczba oczekujących, ostatni batch, 320+T batch tabeli T |
+| 316–320 | migrator: tabela migrations założona w tym przebiegu, wykonać migrację, tryb, liczba oczekujących, bieżący batch |
 | 5120 | jawne hasło do `Hash::make` po walidacji; zerowane po żądaniu |
 | 5, 6 | zalogowany użytkownik i jego sesja (z tokenu), 0 = gość |
 | 10–14 | metoda, obsłużone, id, zasób pasuje (405), tryb |
@@ -200,17 +203,17 @@ Bycie adminem to sprawa aplikacji, nie frameworka: przykład ma tabelę `admins`
 | 1024–5119 | bajty żądania; zerowane po żądaniu |
 | 6080–6143 | konsola: bieżąca przestrzeń nazw przy liście komend |
 | 7, 8 | zawsze 0 (odczyt pola z wiersza, którego jeszcze nie ma) |
-| 340+T, 360+T | tabela T istnieje, następne id tabeli T (1 users, 2 sessions, 3+ aplikacja) |
+| 340+T, 360+T | tabela T istnieje, następne id tabeli T (1 users, 2 sessions, 3+ aplikacja, 20 migrations) |
 | 8192–65535 | pula 896 wierszy po 64 słowa, wspólna dla wszystkich tabel |
 
-Obiekt logicznie: `[tabela, maska, pole 0 (id), pole 1, …]`, CALKOWITE 1 słowo, ULAMKOWE 2, TEKST 1 + długość (kody Unicode), HASŁO 7.
+Obiekt logicznie: `[tabela, maska, pole 0 (id), pole 1, …]`, CALKOWITE 1 słowo, ULAMKOWE 2, HASŁO 7, TEKST 1 + długość (znak na słowo), BAJTY 1 + długość/3.
 
-Wiersz puli: słowo 0 to `T` (głowa obiektu tabeli T), `-T` (kontynuacja) albo 0 (wolny), słowo 63 to adres następnego wiersza. Głowa niesie słowa logiczne 0–62, a każda kontynuacja kolejne 62. `LAD(A, OFF)` zamienia przesunięcie logiczne na adres po łańcuchu. `LAW` robi to samo przy zapisie i dokłada pierwszy wolny wiersz, gdy łańcuch się kończy. `ORD`/`OWR` czytają i piszą dłuższe pola. Liczby i hasła nie przecinają granicy wiersza (`FOF` je wyrównuje), tekst tak. Krótkie zadanie zajmuje 1 wiersz, a 350 znaków opisu 7.
+Wiersz puli: słowo 0 to `T` (głowa obiektu tabeli T), `-T` (kontynuacja) albo 0 (wolny), słowo 63 to adres następnego wiersza. Głowa niesie słowa logiczne 0–62, a każda kontynuacja kolejne 62. `LAD(A, OFF)` zamienia przesunięcie logiczne na adres po łańcuchu. `LAW` robi to samo przy zapisie i dokłada pierwszy wolny wiersz, gdy łańcuch się kończy. `ORD`/`OWR` czytają i piszą dłuższe pola. Liczby i hasła nie przecinają granicy wiersza (`FOF` je wyrównuje), tekst tak. Wiersze dochodzą tylko pod to, co zapisane: krótkie zadanie zajmuje 1 wiersz, pełny opis na 400 bajtów 3.
 
 ```
-wiersze (nr, typ, następny): (0, 1, 1) (1, -1, -)        Ada: hasło spadło do kontynuacji
+wiersze (nr, typ, następny): (0, 1, -)                    Ada: cały użytkownik w jednym wierszu (e-mail w bajtach)
                              (3, 3, -)                    zadanie bez opisu
-                             (4, 3, 5) (5, -3, 6) … (10, -3, -)   opis 350 znaków
+                             (4, 3, 5) (5, -3, 6) (6, -3, -)   opis 400 bajtów
 ```
 
 ## Katalogi
@@ -236,9 +239,8 @@ sakosan           artisan: operator (make build, bajty polecenia na wejście, pl
 - Cała baza to 896 wierszy. `find` i zapytania przeglądają całą pulę, a wynik zapytania to najwyżej 127 obiektów. Obiekt ma najwyżej 512 słów logicznie (tyle mieści obiekt z żądania), a treść żądania 4096 bajtów. Skrócony tekst nie oddaje zbędnych już kontynuacji, dopóki obiekt nie zostanie usunięty.
 - Zapytanie: do 8 warunków, do 4 filtrów tekstowych po 39 znaków, model do 40 pól (opis tabeli ma 12 znaków nazwy). Kaskada usuwa jeden poziom.
 - `make:migration` odwołuje się do modelu o nazwie z 3 pierwszych liter (`create_posts_table` → `POS`), bo schemat tabeli opisuje model. Migracja bez modelu nie zbuduje się.
-- Log trzyma 10 szpul × 100 wpisów; koniec zbioru trzeba znaleźć przewijaniem, bo `POSUN` za koniec taśmy to błąd.
+- Log trzyma 10 szpul × 1000 wpisów; koniec zbioru trzeba znaleźć przewijaniem, bo `POSUN` za koniec taśmy to błąd.
 - Liczby ułamkowe w JSON mają 4 miejsca po kropce; brak wykładnika w parserze.
-- Napisy: `\uXXXX` w wejściu daje `?`, znaki spoza BMP też.
 - Jedno żądanie naraz: bęben jest blokowany na czas działania programu.
 
 ## Dalej

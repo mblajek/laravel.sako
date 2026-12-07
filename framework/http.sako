@@ -276,7 +276,11 @@ GDY E = 4230 : 11, INACZEJ 12
 12) TEKST
 field
 SPACJA 1
-SKOCZ WEDLUG E-4220 : 9, 1, 2, 3, 4, 5, 6, 7, 8, 10
+GDY E = 4232 : 15, INACZEJ 16
+15) TEKST
+must only contain single-byte alphanumeric characters and symbols.
+WROC
+16) SKOCZ WEDLUG E-4220 : 9, 1, 2, 3, 4, 5, 6, 7, 8, 10
 1) TEKST
 must be an integer.
 WROC

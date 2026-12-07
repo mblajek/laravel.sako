@@ -5,19 +5,25 @@ PODPROGRAM : ( )=TML(X)
 CALKOWITE : X, USR(), OFF, SZ
 GDY X = 0 : 90, INACZEJ 1
 90) TEKST
-user model lays out fields without crossing a drum row
+a user fits one drum row: UTF-24 name, email in bytes
 WROC
 1) ( )=ASM(6, USR(0))
 ( )=ASM(1, USR(1))
 (SZ) = FSZ(USR(), 1)
 ( )=ASM(21, SZ)
+(SZ) = FSZ(USR(), 2)
+( )=ASM(12, SZ)
 (OFF) = FOF(USR(), 3)
-( )=ASM(63, OFF)
+( )=ASM(36, OFF)
+(OFF) = FOF(USR(), 6)
+( )=ASM(47, OFF)
 (OFF) = PAD(60, 7)
 ( )=ASM(63, OFF)
 WROC
 PODPROGRAM : ( )=TVR(X)
-CALKOWITE : X, LGN(), T, MSK, OFF, L, C1, C2, C3, E, FJ, POST, Z
+CALKOWITE : X, LGN(), T, MSK, OFF, L, C1, C2, C3, E, FJ, POST, Z, V, W, H, NW
+BLOK (499) : V
+BLOK (511) : W
 GDY X = 0 : 90, INACZEJ 1
 90) TEKST
 validation reports the first missing required field

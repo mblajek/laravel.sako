@@ -52,3 +52,84 @@ V(0) = 97
 (Y, OK) = PNU(*V, 1)
 ( )=ASM(0, OK)
 WROC
+PODPROGRAM : ( )=TTP(X)
+CALKOWITE : X, V, R, W, BY, H, N, I, OK, NW, NB, S
+BLOK (499) : V, R
+BLOK (511) : W
+BLOK (1535) : BY
+TABLICA (9) : S
+Z=90 A=97 Z=380 O=243 L=322 C=263 SP=32 E=8364 A=97 L=320
+*
+GDY X = 0 : 90, INACZEJ 1
+90) TEKST
+text is packed as UTF-8, three bytes per drum word, and reads back intact
+WROC
+1) *) V(I) = S(I)
+POWTORZ : I=0(1)9
+(H) = PTE(*V, 10, *W)
+( )=ASM(10, DIV(H, 4096))
+( )=ASM(17, MOD(H, 4096))
+NB = MOD(H, 4096)
+( )=UPB(*W, NB, *BY)
+(N) = UDE(*BY, NB, *R, 499)
+( )=ASM(10, N)
+OK = 1
+*) GDY R(I) = V(I) : 2, INACZEJ 3
+3) OK = 0
+2) POWTORZ : I=0(1)9
+( )=ATR(OK)
+NW = DIV(NB + 2, 3)
+( )=ASM(6, NW)
+WROC
+PODPROGRAM : ( )=TTT(X)
+CALKOWITE : X, USR(), V, R, W, I, NW, N, OK, T, MSK, OFF, A, ID, F, TY, S
+BLOK (499) : V, R
+BLOK (511) : W
+TABLICA (4) : S
+A=97 D=100 A=97 MALPA=64 Z=122
+*
+GDY X = 0 : 90, INACZEJ 1
+90) TEKST
+UTF-24 text keeps any code point, bytes pack three per word
+WROC
+1) F = 2
+( )=SCH(USR(), F)
+T = 1
+MSK = 1
+(A, ID) = NEW(USR())
+PISZ NA BEBEN OD A : T, MSK, ID
+K) IMIE (UTF-24): ZNAK SPOZA BMP (U+1F600) I POLSKA LITERA
+V(0) = 128512
+V(1) = 322
+TY = 3
+(NW) = TBD(*V, 2, TY, *W)
+( )=ASM(2, NW)
+(OFF) = FOF(USR(), 1)
+N = 2
+PISZ NA BEBEN OD A+OFF : N
+STRUKTURA (1) : W
+PISZ NA BEBEN OD A+OFF+1 : *W
+STRUKTURA (511) : W
+(N) = RTX(A, OFF, TY, *R, 499)
+( )=ASM(2, N)
+( )=ASM(128512, R(0))
+K) EMAIL (BAJTY): 5 ZNAKOW W 2 SLOWACH
+*) V(I) = S(I)
+POWTORZ : I=0(1)4
+TY = 6
+(NW) = TBD(*V, 5, TY, *W)
+( )=ASM(2, NW)
+(OFF) = FOF(USR(), 2)
+N = 5
+PISZ NA BEBEN OD A+OFF : N
+STRUKTURA (1) : W
+PISZ NA BEBEN OD A+OFF+1 : *W
+STRUKTURA (511) : W
+(N) = RTX(A, OFF, TY, *R, 499)
+( )=ASM(5, N)
+OK = 1
+*) GDY R(I) = S(I) : 2, INACZEJ 3
+3) OK = 0
+2) POWTORZ : I=0(1)4
+( )=ATR(OK)
+WROC
