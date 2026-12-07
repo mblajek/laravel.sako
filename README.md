@@ -201,8 +201,8 @@ Being an admin is the application's business, not the framework's: the example h
 | 80, 82 | start and end of the body |
 | 84, 86 | query string: start and end in the request bytes |
 | 88, 90 | time from the operator (seconds since 1970, a float), hash of the client's IP address |
-| 99 | the chapter of the request's route (chapter 0 picks it with the route stubs) |
 | 92–98 | console: command counter, exact match, number of abbreviation matches, last match, chosen one, kernel action; last archive reel of the log on tape G (0 = none yet) |
+| 99 | the chapter of the request's route (chapter 0 picks it with the route stubs) |
 | 100–300 | path |
 | 312 | a column change is rewriting this table (left behind when the rewrite was interrupted) |
 | 313–315 | migration error: character or rows needed (or the table number), row id or rows free, reason (1–5 column change, 6 table number outside 1–20) |

@@ -187,8 +187,8 @@ Bycie adminem to sprawa aplikacji, nie frameworka: przykład ma tabelę `admins`
 | 15–19 | limit żądań (zostało, limit, `Retry-After`), status odpowiedzi do logu, czy metoda QUERY |
 | 84, 86 | `?zapytanie`: początek i koniec w bajtach żądania |
 | 88, 90 | czas od operatora (sekundy od 1970, liczba ułamkowa), skrót adresu IP klienta |
-| 99 | rozdział trasy żądania (wybiera go rozdział 0 zaślepkami tras) |
 | 92–98 | konsola: licznik zgłoszeń komend, dokładna, ile skrótów, ostatni skrót, wybrana, akcja jądra; ostatnia szpula archiwum logu na taśmie G (0: jeszcze żadna) |
+| 99 | rozdział trasy żądania (wybiera go rozdział 0 zaślepkami tras) |
 | 312 | zmiana kolumny przepisuje tę tabelę (zostaje, gdy przepisywanie przerwano) |
 | 313–315 | błąd migracji: znak albo potrzebne wiersze (albo numer tabeli), id wiersza albo wolne wiersze, powód (1–5 zmiana kolumny, 6 numer tabeli spoza 1–20) |
 | 317–320 | migrator: wykonać migrację, tryb, liczba oczekujących, batch tego uruchomienia |
