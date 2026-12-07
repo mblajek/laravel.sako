@@ -13,6 +13,27 @@ WROC
 ( )=ASM(380, LOW(379))
 ( )=ASM(49, LOW(49))
 WROC
+PODPROGRAM : ( )=TSW(X)
+CALKOWITE : X, SRW(), OK, I, W, S
+BLOK (14) : W
+TABLICA (14) : S
+A=65 A=97 AO=261 B=98 C=67 CA=263 L=108 LS=321 M=77 O=111 OA=211 P=112 Z=90 ZI=378 ZD=380
+*
+GDY X = 0 : 90, INACZEJ 1
+90) TEKST
+text sorts in Polish order (A, Ł, Z), upper and lower case alike
+WROC
+1) *) W(I) = SRW(S(I))
+POWTORZ : I=0(1)14
+K) A I A TO TA SAMA WAGA, RESZTA KAZDA WIEKSZA OD POPRZEDNIEJ
+( )=ASM(W(0), W(1))
+OK = 1
+*) GDY W(I+1) > W(I) : 2, INACZEJ 3
+3) OK = 0
+2) POWTORZ : I=1(1)13
+( )=ATR(OK)
+( )=ASM(0, SRW(0))
+WROC
 PODPROGRAM : ( )=TUD(X)
 CALKOWITE : X, V, S, L, I
 BLOK (499) : V

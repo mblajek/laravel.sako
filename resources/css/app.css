@@ -129,7 +129,7 @@ code { font-family: var(--mono); font-size: .82em; background: var(--chip); padd
 td.mono { white-space: nowrap; }
 /* users: two header rows (To do over cnt and h), numbers to the right, name and email cut short */
 table.users thead th { vertical-align: bottom; }
-table.users thead tr:first-child th { border-bottom: 0; padding-bottom: .15rem; }
+table.users thead tr:first-child th:not([rowspan]) { border-bottom: 0; padding-bottom: .15rem; }
 table.users thead tr:first-child th.group { text-align: center; border-bottom: 1px solid var(--line); padding: .6rem .5rem .15rem; }
 table.users thead tr:nth-child(2) th { padding-top: .15rem; }
 th.num, td.num { text-align: right; }

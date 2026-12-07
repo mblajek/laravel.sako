@@ -47,7 +47,8 @@ function toast(msg) {
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => t.remove(), 3500);
 }
-const hours = n => Math.round(n * 100) / 100 + ' h';
+const round2 = n => Math.round(n * 100) / 100;
+const hours = n => round2(n) + ' h';
 const count = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
 const when = iso => iso ? new Date(iso).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '—';
 // In a table cell: the date and the time on two lines.
@@ -285,7 +286,7 @@ function usersView() {
         cut(r.name, link('/app/users/' + r.id, { class: 'link', onclick: e => e.stopPropagation() }, r.name)),
         cut(r.email),
         h('td', { class: 'mono num' }, r.tasks_count), h('td', { class: 'mono num' }, r.todo_count),
-        h('td', { class: 'mono num' }, r.todo_hours == null ? '—' : Math.round(r.todo_hours * 100) / 100),
+        h('td', { class: 'mono num' }, r.todo_hours == null ? '—' : round2(r.todo_hours)),
         h('td', { class: 'mono' }, whenLines(r.created_at)),
         h('td', {}, r.admin_id != null ? h('span', { class: 'badge' }, 'admin') : h('span', { class: 'muted' }, '—'))))
         : h('tr', {}, h('td', { colspan: 8, class: 'empty' }, 'Nobody matches the filters.'))))),

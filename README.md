@@ -158,7 +158,7 @@ CALKOWITE : TSK(), LGN(), LGO(), CUR(), PWD(), PUB(), ATH(), SLF(), TOW()
 (*L, N) = DBG(0, 896)     K) ->get(): drum addresses of the objects (at most the whole pool)
 ```
 
-A model cannot be stored as numbers, so `DBQ` writes the table number and the field layout to the drum. The next steps only need numbers. Text is compared by its first 3 characters, and sorting is stable.
+A model cannot be stored as numbers, so `DBQ` writes the table number and the field layout to the drum. The next steps only need numbers. Text is compared by its first 3 characters in Polish alphabetical order, upper and lower case alike (A, Ł, Z, like `utf8mb4_polish_ci`), and sorting is stable.
 
 **Relations** are, as in Laravel, plain queries (`framework/query.sako`):
 
@@ -175,8 +175,8 @@ A model cannot be stored as numbers, so `DBQ` writes the table number and the fi
 $ ./sakosan app:admin 1
   INFO  Ada <ada@zam41.pl> is now an admin.
 $ ./sakosan app:users
-     1  Ada <ada@zam41.pl>  admin
-     2  Jan <jan@zam41.pl>
+       1  Ada <ada@zam41.pl>  admin
+       2  Jan <jan@zam41.pl>
 $ ./sakosan app:nope
   ERROR  Command "app:nope" is not defined.
 ```
@@ -294,7 +294,7 @@ SAKO tells subroutines apart by their first 3 characters and variables by their 
 
 ## Next
 
-- The ZAM-41 compiler (`sako -k`, sako.rs) takes the whole program: chapters overlap in memory [G 215–216], and each fits in 856–32 768 (the tightest, users, has 6 593 words to spare). `make test SAKO="sako -k"` passes, and the compiled `./application` answers a sequence of requests and commands with output and drum identical to the interpreter. Calls of formal functions go through `MODEL_VALUE` and `GATE_VALUE`, because every such call compiles into a branch for every function passed by name in the chapter, and the main program has no blocks, because the compiler reserves those in every chapter. Subroutine blocks are static and add up, so routines that never run at the same time share one: one request buffer for HTTP and the console, a key and a value in one block in the JSON parser, bytes unpacked straight into the caller's block. Next: a typical ZAM-41 left a program 856–15 872 (`PAO : 15872`); 5 of the 10 chapters fit that today (0, migrate and three test chapters).
+- The ZAM-41 compiler (`sako -k`, sako.rs) takes the whole program: chapters overlap in memory [G 215–216], and each fits in 856–32 768 (the tightest, users, has 6 461 words to spare). `make test SAKO="sako -k"` passes, and the compiled `./application` answers a sequence of requests and commands with output and drum identical to the interpreter. Calls of formal functions go through `MODEL_VALUE` and `GATE_VALUE`, because every such call compiles into a branch for every function passed by name in the chapter, and the main program has no blocks, because the compiler reserves those in every chapter. Subroutine blocks are static and add up, so routines that never run at the same time share one: one request buffer for HTTP and the console, a key and a value in one block in the JSON parser, bytes unpacked straight into the caller's block. Next: a typical ZAM-41 left a program 856–15 872 (`PAO : 15872`); 5 of the 10 chapters fit that today (0, migrate and three test chapters).
 - Token expiry.
 - Replacing `od`/`awk` with `mod_sed` in Apache.
 - `sakosan route:cache`: a SAKO → SAKO route compiler.

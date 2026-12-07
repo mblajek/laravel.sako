@@ -149,7 +149,7 @@ CALKOWITE : TSK(), LGN(), LGO(), CUR(), PWD(), PUB(), ATH(), SLF(), TOW()
 (*L, N) = DBG(0, 896)     K) ->get(): adresy obiektów na bębnie (najwyżej cała pula)
 ```
 
-Modelu nie da się zapisać jako liczby, więc `DBQ` zapisuje na bębnie numer tabeli i układ pól. Dalsze kroki potrzebują już tylko liczb. Tekst jest porównywany po pierwszych 3 znakach, a sortowanie jest stabilne.
+Modelu nie da się zapisać jako liczby, więc `DBQ` zapisuje na bębnie numer tabeli i układ pól. Dalsze kroki potrzebują już tylko liczb. Tekst jest porównywany po pierwszych 3 znakach w polskiej kolejności alfabetu, bez wielkości liter (A, Ł, Z, jak `utf8mb4_polish_ci`), a sortowanie jest stabilne.
 
 **Relacje** to, jak w Laravelu, zwykłe zapytania (`framework/query.sako`):
 
@@ -166,8 +166,8 @@ Modelu nie da się zapisać jako liczby, więc `DBQ` zapisuje na bębnie numer t
 $ ./sakosan app:admin 1
   INFO  Ada <ada@zam41.pl> is now an admin.
 $ ./sakosan app:users
-     1  Ada <ada@zam41.pl>  admin
-     2  Jan <jan@zam41.pl>
+       1  Ada <ada@zam41.pl>  admin
+       2  Jan <jan@zam41.pl>
 $ ./sakosan app:nic
   ERROR  Command "app:nic" is not defined.
 ```
@@ -285,7 +285,7 @@ SAKO rozróżnia podprogramy po pierwszych 3 znakach nazwy, a zmienne po 4. To c
 
 ## Dalej
 
-- Kompilator ZAM-41 (`sako -k`, sako.rs) przyjmuje cały program: rozdziały nakładają się w pamięci [G 215–216], a każdy mieści się w 856–32 768 (najciaśniej użytkownicy, 6 593 słowa zapasu). `make test SAKO="sako -k"` przechodzi, a skompilowane `./application` odpowiada na ciąg żądań i komend z wydrukiem i bębnem identycznym jak w interpreterze. Wywołania funkcji formalnych idą przez `MODEL_VALUE` i `GATE_VALUE`, bo każde takie wywołanie kompiluje się w gałąź na każdą funkcję przekazywaną w rozdziale przez nazwę, a program główny nie ma bloków, bo kompilator rezerwuje je w każdym rozdziale. Bloki podprogramów są statyczne i się sumują, więc podprogramy, które nigdy nie działają naraz, dzielą jeden: jeden bufor żądania dla HTTP i konsoli, klucz i wartość w jednym bloku parsera JSON, bajty rozpakowywane od razu do bloku wołającego. Dalej: typowy ZAM-41 zostawiał programowi 856–15 872 (`PAO : 15872`); dziś mieści się tak 5 z 10 rozdziałów (0, migracje i trzy rozdziały testów).
+- Kompilator ZAM-41 (`sako -k`, sako.rs) przyjmuje cały program: rozdziały nakładają się w pamięci [G 215–216], a każdy mieści się w 856–32 768 (najciaśniej użytkownicy, 6 461 słów zapasu). `make test SAKO="sako -k"` przechodzi, a skompilowane `./application` odpowiada na ciąg żądań i komend z wydrukiem i bębnem identycznym jak w interpreterze. Wywołania funkcji formalnych idą przez `MODEL_VALUE` i `GATE_VALUE`, bo każde takie wywołanie kompiluje się w gałąź na każdą funkcję przekazywaną w rozdziale przez nazwę, a program główny nie ma bloków, bo kompilator rezerwuje je w każdym rozdziale. Bloki podprogramów są statyczne i się sumują, więc podprogramy, które nigdy nie działają naraz, dzielą jeden: jeden bufor żądania dla HTTP i konsoli, klucz i wartość w jednym bloku parsera JSON, bajty rozpakowywane od razu do bloku wołającego. Dalej: typowy ZAM-41 zostawiał programowi 856–15 872 (`PAO : 15872`); dziś mieści się tak 5 z 10 rozdziałów (0, migracje i trzy rozdziały testów).
 - Wygasanie tokenów.
 - Zamiana `od`/`awk` na `mod_sed` w Apache.
 - `sakosan route:cache`: kompilator tras SAKO → SAKO.
