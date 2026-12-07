@@ -93,19 +93,18 @@ browser ─► Apache ─► public/.htaccess (/, /up, /api/*) ─► public/ind
 
 **The operator** (`public/index.cgi`, for now sh + od + awk) turns `METHOD URI\nAUTHORIZATION\nBODY` into numbers for `CZYTAJ : *B`, and the `[ 322` tokens of the response into UTF-8 characters. It adds two random numbers, the time (`date +%s`) and a hash of the client's IP address for the rate limiter. One day `mod_sed` in Apache will do this.
 
-**Building** (`make build`): the SAKO main program must be contiguous, so the kernel is glued together from pieces, and the application's migrations, routes and commands are fragments of the main program. It only does work when a source changed (`sakosan` runs it before every command), and the new file replaces the old one by a rename, so a running request keeps the old one. The result is `./application`, a standalone file from `sako -z` with `sako.ini` embedded (drum `database/beben.bin`, tape H `storage/logs/laravel.N.tape`). `make test` glues the same plus the tests into `./application-dev`.
+**Building** (`make build`): the program is split into chapters (`ROZDZIAL`), because under the ZAM-41 compiler (`sako -k`) every chapter has to fit in memory with its code, variables and blocks (32 768 words), and the chapters do not share subroutines [G 211–212]. Data passes between chapters on the drum. `framework/cgi/chapters.awk` gives every chapter exactly the subroutines it reaches. The build only does work when a source changed (`sakosan` runs it before every command), and the new file replaces the old one by a rename, so a running request keeps the old one. The result is `./application`, a standalone file from `sako -z` with `sako.ini` embedded (drum `database/beben.bin`, tapes H and G in `storage/logs`). `make test` builds `./application-dev` with the tests as chapters.
 
 ```
-framework/kernel/1-head.sako   declarations, the operator's command from line 1 (HTTP, CMD, TEST), migrate
-database/migrations/*          ( )=SCH(TSK(), FRSH)   (wrapped by the MIG migrator at build time)
-framework/kernel/2-http.sako   request parsing, writing it to the drum
-routes/api.sako                ( )=APP(GET, TSK(), IDX()) ...
-framework/kernel/3-tail.sako   404 / 405, console: framework commands without a namespace
-routes/console.sako            ( )=CMD(ADC(), ADH()) ...  (app: namespace)
-framework/kernel/4-end.sako    make:*, migrate:*, route:list, choosing the command, kernel actions, log, STOP
-framework/kernel/5-no-tests    (make test: the generated test run)
-framework/*.sako               framework subroutines
-app/Models, app/Http/Controllers, app/Policies, app/Console/Commands
+0   framework/kernel/0-entry.sako    the operator's command (HTTP, CMD, TEST), the request onto the drum,
+                                     route stubs ( )=RTS(...) pick the route's chapter (drum 99);
+                                     404, 405, 413, 503, /, /up
+1   framework/kernel/1-console.sako  sakosan: commands ( )=CMD(...), routes/console.sako, route:list
+2   framework/kernel/2-migrate.sako  migrate, migrate:fresh, migrate:status + database/migrations/*
+10+ routes/api.sako                  a chapter per "K) #CHAPTER" group: ( )=APP(GET, TSK(), IDX()) ...
+                                     (template framework/kernel/3-http.sako)
+60+ tests                            ./application-dev: a chapter per test file
+    (each chapter)                   + the subroutines it reaches from framework/ and app/
 KONIEC
 ```
 
@@ -202,6 +201,7 @@ Being an admin is the application's business, not the framework's: the example h
 | 80, 82 | start and end of the body |
 | 84, 86 | query string: start and end in the request bytes |
 | 88, 90 | time from the operator (seconds since 1970, a float), hash of the client's IP address |
+| 99 | the chapter of the request's route (chapter 0 picks it with the route stubs) |
 | 92–98 | console: command counter, exact match, number of abbreviation matches, last match, chosen one, kernel action; last archive reel of the log on tape G (0 = none yet) |
 | 100–300 | path |
 | 312 | a column change is rewriting this table (left behind when the rewrite was interrupted) |

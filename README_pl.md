@@ -84,19 +84,18 @@ przeglądarka ─► Apache ─► public/.htaccess (/, /up, /api/*) ─► publ
 
 **Operator** (`public/index.cgi`, tymczasowo sh + od + awk) zamienia `METODA URI\nAUTHORIZATION\nTREŚĆ` na liczby dla `CZYTAJ : *B`, a w odpowiedzi tokeny `[ 322` na znaki UTF-8. Dokłada dwie liczby losowe, czas (`date +%s`) i skrót adresu IP dla rate limitera. Kiedyś zrobi to `mod_sed` w Apache.
 
-**Budowanie** (`make build`): program główny SAKO musi być ciągły, więc kernel jest sklejany z kawałków, a migracje, trasy i komendy aplikacji są fragmentami programu głównego. Pracuje tylko wtedy, gdy zmieniło się jakieś źródło (`sakosan` woła go przed każdą komendą), a nowy plik zastępuje stary przez zmianę nazwy, więc trwające żądanie zostaje przy starym. Wynik to `./application`, samodzielny plik z `sako -z` z wbudowanym `sako.ini` (bęben `database/beben.bin`, taśma H `storage/logs/laravel.N.tape`). `make test` skleja to samo z testami w `./application-dev`.
+**Budowanie** (`make build`): program jest podzielony na rozdziały (`ROZDZIAL`), bo pod kompilatorem ZAM-41 (`sako -k`) każdy rozdział musi się zmieścić w pamięci ze swoim kodem, zmiennymi i blokami (32 768 słów), a rozdziały nie dzielą podprogramów [G 211–212]. Dane przechodzą między rozdziałami przez bęben. `framework/cgi/chapters.awk` daje każdemu rozdziałowi dokładnie te podprogramy, do których sięga. Budowanie pracuje tylko wtedy, gdy zmieniło się jakieś źródło (`sakosan` woła je przed każdą komendą), a nowy plik zastępuje stary przez zmianę nazwy, więc trwające żądanie zostaje przy starym. Wynik to `./application`, samodzielny plik z `sako -z` z wbudowanym `sako.ini` (bęben `database/beben.bin`, taśmy H i G w `storage/logs`). `make test` buduje `./application-dev` z testami jako rozdziałami.
 
 ```
-framework/kernel/1-head.sako   deklaracje, polecenie operatora z 1. wiersza (HTTP, CMD, TEST), migrate
-database/migrations/*          ( )=SCH(TSK(), FRSH)   (przy budowaniu owinięte migratorem MIG)
-framework/kernel/2-http.sako   parsowanie żądania, zapis na bęben
-routes/api.sako                ( )=APP(GET, TSK(), IDX()) ...
-framework/kernel/3-tail.sako   404 / 405, konsola: komendy frameworka bez przestrzeni nazw
-routes/console.sako            ( )=CMD(ADC(), ADH()) ...  (przestrzeń app:)
-framework/kernel/4-end.sako    make:*, migrate:*, route:list, wybór komendy, akcje jądra, log, STOP
-framework/kernel/5-no-tests    (make test: wygenerowany przebieg testów)
-framework/*.sako               podprogramy frameworka
-app/Models, app/Http/Controllers, app/Policies, app/Console/Commands
+0   framework/kernel/0-entry.sako    polecenie operatora (HTTP, CMD, TEST), żądanie na bęben,
+                                     zaślepki tras ( )=RTS(...) wybierają rozdział trasy (bęben 99);
+                                     404, 405, 413, 503, /, /up
+1   framework/kernel/1-console.sako  sakosan: komendy ( )=CMD(...), routes/console.sako, route:list
+2   framework/kernel/2-migrate.sako  migrate, migrate:fresh, migrate:status + database/migrations/*
+10+ routes/api.sako                  rozdział na grupę "K) #CHAPTER": ( )=APP(GET, TSK(), IDX()) ...
+                                     (szablon framework/kernel/3-http.sako)
+60+ testy                            ./application-dev: rozdział na plik testów
+    (każdy rozdział)                 + podprogramy, do których sięga, z framework/ i app/
 KONIEC
 ```
 
@@ -188,6 +187,7 @@ Bycie adminem to sprawa aplikacji, nie frameworka: przykład ma tabelę `admins`
 | 15–19 | limit żądań (zostało, limit, `Retry-After`), status odpowiedzi do logu, czy metoda QUERY |
 | 84, 86 | `?zapytanie`: początek i koniec w bajtach żądania |
 | 88, 90 | czas od operatora (sekundy od 1970, liczba ułamkowa), skrót adresu IP klienta |
+| 99 | rozdział trasy żądania (wybiera go rozdział 0 zaślepkami tras) |
 | 92–98 | konsola: licznik zgłoszeń komend, dokładna, ile skrótów, ostatni skrót, wybrana, akcja jądra; ostatnia szpula archiwum logu na taśmie G (0: jeszcze żadna) |
 | 312 | zmiana kolumny przepisuje tę tabelę (zostaje, gdy przepisywanie przerwano) |
 | 313–315 | błąd migracji: znak albo potrzebne wiersze (albo numer tabeli), id wiersza albo wolne wiersze, powód (1–5 zmiana kolumny, 6 numer tabeli spoza 1–20) |
