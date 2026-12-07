@@ -28,7 +28,7 @@ drum=$(sed -n 's/^beben *= *[^:;]*:\([^ ;]*\).*/\1/p' sako.ini)
 copy=
 if [ -n "$drum" ] && [ -s "$drum" ]; then
     copy=$(mktemp "$drum.XXXXXX")
-    cp "$drum" "$copy"
+    cp -p "$drum" "$copy"
 fi
 trap '[ -z "$copy" ] || rm -f "$copy"' EXIT
 

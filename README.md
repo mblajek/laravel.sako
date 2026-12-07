@@ -5,10 +5,10 @@
 A REST framework inspired by Laravel, written in **SAKO** (System Automatycznego KOdowania, Poland 1959–1972, ZAM-41 dialect) and running on the [sako.rs](https://github.com/mblajek/sako.rs) interpreter. The database lives on a magnetic drum, the log on magnetic tape, and the web server is Apache via CGI.
 
 ```bash
-make up                  # Apache + sako in a container, http://localhost:8000
+make up                  # Apache + sako in a container, http://localhost:7683
 ./sakosan migrate        # tables on the drum
 ./sakosan route:list
-curl -X POST localhost:8000/api/tasks -d '{"title":"Laravel port – ZAM-41","hours":2.5}'
+curl -X POST localhost:7683/api/tasks -d '{"title":"Laravel port – ZAM-41","hours":2.5}'
 ```
 
 ```json
@@ -22,7 +22,7 @@ curl -X POST localhost:8000/api/tasks -d '{"title":"Laravel port – ZAM-41","ho
 - One line per endpoint, with a gate (`PUB`, `ATH`, `SLF`; in the example also `TOW`, `ISA`, `UPL`) → 401 `Unauthenticated.` / 403 `This action is unauthorized.`
 - Route model binding: `/api/tasks/77` → `404 {"message":"No query results for model [App\\Models\\Task] 77"}`. A guest gets 401 before the lookup (`auth` runs before `SubstituteBindings`), so nobody can probe which ids exist.
 - 404 and 405 with Laravel's messages, `400 Malformed JSON.`
-- The new HTTP `QUERY` method (a GET with a body): `curl -X QUERY localhost:8000/api/users -d '{"filter":{"name":"ł"},"sort":"-tasks_count","page":1}'` does the same as URL parameters (`filter[name]=ł&…` in the body works too). The framework flattens the JSON into a query string next to the request bytes, so the query builder reads both the same way. The front end loads the user list this way.
+- The new HTTP `QUERY` method (a GET with a body): `curl -X QUERY localhost:7683/api/users -d '{"filter":{"name":"ł"},"sort":"-tasks_count","page":1}'` does the same as URL parameters (`filter[name]=ł&…` in the body works too). The framework flattens the JSON into a query string next to the request bytes, so the query builder reads both the same way. The front end loads the user list this way.
 - Rate limiting on chosen routes: `( )=APT(GET, TSK(), TIX(), TOW(), 60)` is `->middleware('throttle:60,1')`, i.e. 60 per minute per signed-in user (per IP for guests), after auth and before route model binding. `X-RateLimit-Limit` / `X-RateLimit-Remaining` headers, then `429 {"message":"Too Many Attempts."}` with `Retry-After`. `route:list` shows `throttle:60,1`.
 - Login throttling as in Breeze: 5 wrong passwords per minute per target account, then `422 Too many login attempts. Please try again in 59 seconds.` (even with the right password); a successful login clears the counter. The limiter never evicts a running window, so the lockout cannot be wiped by guessing on other accounts.
 - `GET /` is a welcome page (a view rendered by SAKO, with the request counter and drum usage), `GET /up` is the Laravel 11 health check.
@@ -71,12 +71,12 @@ SAKO-41-crypt is an ARX construction (add, rotate, XOR) on 24-bit words built fr
 Like bcrypt, it has a salt and a cost: 2^cost passes over the password and the salt. Cost 10 takes about 0.2 s per request. The salt is two numbers from `/dev/urandom` supplied by the operator (`index.cgi`). On the drum a password takes 7 words: the cost, two salt words and a 4-word digest (96 bits). It is not provably secure cryptography, but it is from 1962 and it is salted.
 
 ```bash
-curl -X POST localhost:8000/api/users -d '{"name":"Ada","email":"ada@zam41.pl","password":"bęben1962"}'
+curl -X POST localhost:7683/api/users -d '{"name":"Ada","email":"ada@zam41.pl","password":"bęben1962"}'
 # {"data":{"id":1,"name":"Ada","email":"ada@zam41.pl",...}}          (no password)
-curl -X POST localhost:8000/api/login -d '{"email":"ada@zam41.pl","password":"bęben1962"}'
+curl -X POST localhost:7683/api/login -d '{"email":"ada@zam41.pl","password":"bęben1962"}'
 # 201 {"data":{"id":1,"user_id":1},"token":"1|2853498-2954068"}
 # 422 {"message":"These credentials do not match our records.", ...}  with a wrong password
-curl -X PUT localhost:8000/api/password -H 'Authorization: Bearer 1|2853498-2954068' \
+curl -X PUT localhost:7683/api/password -H 'Authorization: Bearer 1|2853498-2954068' \
      -d '{"old":"bęben1962","new":"taśma1962","repeat":"taśma1962"}'
 # 200 {"message":"Password updated."}
 # 422 The password is incorrect. / The new field confirmation does not match.

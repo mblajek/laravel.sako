@@ -5,10 +5,10 @@
 REST API we frameworku inspirowanym Laravelem, napisanym w **SAKO** (System Automatycznego KOdowania, Polska 1959–1972, dialekt ZAM-41) i uruchamianym na interpreterze [sako.rs](https://github.com/mblajek/sako.rs). Baza danych leży na bębnie magnetycznym, log na taśmie, a serwerem jest Apache przez CGI.
 
 ```bash
-make up                  # Apache + sako w kontenerze, http://localhost:8000
+make up                  # Apache + sako w kontenerze, http://localhost:7683
 ./sakosan migrate        # tabele na bębnie
 ./sakosan route:list
-curl -X POST localhost:8000/api/tasks -d '{"title":"Port Laravela – ZAM-41","hours":2.5}'
+curl -X POST localhost:7683/api/tasks -d '{"title":"Port Laravela – ZAM-41","hours":2.5}'
 ```
 
 ```json
@@ -32,7 +32,7 @@ curl -X POST localhost:8000/api/tasks -d '{"title":"Port Laravela – ZAM-41","h
 - `created_at` / `updated_at` (typ pola 5): czas podaje operator (`date +%s`), a SAKO samo liczy z niego datę ISO `2026-12-06T18:01:01.000000Z` (algorytm dni → data).
 - Reguły `unique` (np. email, `The email has already been taken.`) i zakres liczb całkowitych (`must be between …`).
 - Zapytanie z adresu jak `spatie/laravel-query-builder` i `->paginate()`: `GET /api/users?filter[name]=ł&sort=-created_at&page=2&per_page=10` zwraca `{"data":[…],"links":{…},"meta":{"current_page":2,…,"total":40}}`. Filtr tekstu działa jak „zawiera”, bez wielkości liter, także dla polskich liter; kilka filtrów naraz to AND.
-- Nowa metoda HTTP `QUERY` (GET z treścią): `curl -X QUERY localhost:8000/api/users -d '{"filter":{"name":"ł"},"sort":"-tasks_count","page":1}'` robi to samo, co parametry w adresie (`filter[name]=ł&…` w treści też działa). Framework zamienia JSON na napis zapytania obok bajtów żądania, więc query builder czyta jedno i drugie tak samo. Front pobiera tak listę użytkowników.
+- Nowa metoda HTTP `QUERY` (GET z treścią): `curl -X QUERY localhost:7683/api/users -d '{"filter":{"name":"ł"},"sort":"-tasks_count","page":1}'` robi to samo, co parametry w adresie (`filter[name]=ł&…` w treści też działa). Framework zamienia JSON na napis zapytania obok bajtów żądania, więc query builder czyta jedno i drugie tak samo. Front pobiera tak listę użytkowników.
 - Limit żądań na wybranych trasach: `( )=APT(GET, TSK(), TIX(), TOW(), 60)` to `->middleware('throttle:60,1')`, czyli 60 na minutę na zalogowanego użytkownika (gościa na adres IP), po auth, a przed route model binding. Nagłówki `X-RateLimit-Limit` / `X-RateLimit-Remaining`, potem `429 {"message":"Too Many Attempts."}` z `Retry-After`. `route:list` pokazuje `throttle:60,1`.
 - Logowanie jak w Breeze: 5 złych haseł na minutę na konto, na które ktoś się loguje, potem `422 Too many login attempts. Please try again in 59 seconds.` (także przy dobrym haśle); udane logowanie czyści licznik. Limiter nie zabiera trwającego okna innemu kluczowi, więc blokady nie da się wymazać zgadywaniem na innych kontach.
 - Po każdym żądaniu z bębna znika to, co przysłał klient: bajty żądania (z tokenem i treścią), obiekt z żądania i jawne hasło do `Hash::make`.
@@ -62,12 +62,12 @@ SAKO-41-crypt to ARX (dodawanie, obrót, XOR) na słowach 24-bitowych, zbudowany
 Jak w bcrypcie, jest sól i koszt: 2^koszt przebiegów przez hasło i sól. Koszt 10 to około 0,2 s na żądanie. Sól to dwie liczby z `/dev/urandom` od operatora (`index.cgi`). Na bębnie hasło zajmuje 7 słów: koszt, dwa słowa soli i 4 słowa skrótu (96 bitów). Nie jest to kryptografia z dowodem, za to jest z 1962 i ma sól.
 
 ```bash
-curl -X POST localhost:8000/api/users -d '{"name":"Ada","email":"ada@zam41.pl","password":"bęben1962"}'
+curl -X POST localhost:7683/api/users -d '{"name":"Ada","email":"ada@zam41.pl","password":"bęben1962"}'
 # {"data":{"id":1,"name":"Ada","email":"ada@zam41.pl",...}}          (bez password)
-curl -X POST localhost:8000/api/login -d '{"email":"ada@zam41.pl","password":"bęben1962"}'
+curl -X POST localhost:7683/api/login -d '{"email":"ada@zam41.pl","password":"bęben1962"}'
 # 201 {"data":{"id":1,"user_id":1},"token":"1|2853498-2954068"}
 # 422 {"message":"These credentials do not match our records.", ...}  przy złym haśle
-curl -X PUT localhost:8000/api/password -H 'Authorization: Bearer 1|2853498-2954068' \
+curl -X PUT localhost:7683/api/password -H 'Authorization: Bearer 1|2853498-2954068' \
      -d '{"old":"bęben1962","new":"taśma1962","repeat":"taśma1962"}'
 # 200 {"message":"Password updated."}
 # 422 The password is incorrect. / The new field confirmation does not match.
