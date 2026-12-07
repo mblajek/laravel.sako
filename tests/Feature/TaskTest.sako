@@ -29,12 +29,13 @@ PISZ NA BEBEN OD BUSR : U
 ( )=ASM(0, TOW(A))
 WROC
 PODPROGRAM : ( )=TTC(X)
-CALKOWITE : MTUI
+CALKOWITE : MTUI, MUTC
 MTUI = 4
-CALKOWITE : X, USR(), TSK(), A1, A2, A, ID, T, MSK, OFF, U, F, I, C
+MUTC = 6
+CALKOWITE : X, USR(), TSK(), A1, A2, A, ID, T, MSK, OFF, U, F, I, C, OC
 GDY X = 0 : 90, INACZEJ 1
 90) TEKST
-users list counts tasks per user (withCount)
+users list counts tasks per user (withCount into a computed field)
 WROC
 1) F = 2
 ( )=SCH(USR(), F)
@@ -53,34 +54,46 @@ PISZ NA BEBEN OD A : T, MSK, ID
 PISZ NA BEBEN OD A+OFF : U
 POWTORZ : I=1(1)3
 ( )=DBQ(USR())
-( )=WCN(TSK(), MTUI)
-(C) = ILE(A1)
+( )=WCN(TSK(), MTUI, MUTC)
+(OC) = FOF(USR(), MUTC)
+CZYTAJ Z BEBNA OD A1+OC : C
 ( )=ASM(3, C)
-(C) = ILE(A2)
+CZYTAJ Z BEBNA OD A2+OC : C
 ( )=ASM(0, C)
 WROC
 PODPROGRAM : ( )=TTD(X)
-CALKOWITE : MTDN, MTHR, MTUI
+CALKOWITE : MTDN, MTHR, MTUI, MUDC, MUDH
 MTDN = 2
 MTHR = 3
 MTUI = 4
-CALKOWITE : X, TSK(), A, ID, T, MSK, OD, OH, OU, F, I, U, D, C, ZERO, TU, TD
+MUDC = 7
+MUDH = 8
+CALKOWITE : X, USR(), TSK(), A, ID, T, MSK, OD, OH, OU, OC, OT, F, I, U, D, C
+CALKOWITE : ZERO, TU, TD, UA, L, N, DESC, TA, MS
 BLOK (3) : TU, TD
+BLOK (2) : UA, L
 TABLICA (3) : TH
 1.5 2.0 0.25 4.0
 *
 GDY X = 0 : 90, INACZEJ 1
 90) TEKST
-users list sums the hours of tasks still to do (withSum with a where)
+withSum with a where fills computed fields, sortable like any field
 WROC
 1) F = 2
+( )=SCH(USR(), F)
 ( )=SCH(TSK(), F)
-T = TSK(1)
 MSK = 1
+T = 1
+*) (A, ID) = NEW(USR())
+PISZ NA BEBEN OD A : T, MSK, ID
+UA(I) = A
+POWTORZ : I=0(1)2
+T = TSK(1)
 (OD) = FOF(TSK(), MTDN)
 (OH) = FOF(TSK(), MTHR)
 (OU) = FOF(TSK(), MTUI)
-K) UZYTKOWNIK 1: DO ZROBIENIA 1.5 I 0.25, ZROBIONE 2.0; UZYTKOWNIK 2: DO ZROBIENIA 4.0
+K) UZYTKOWNIK 1: DO ZROBIENIA 1.5 I 0.25, ZROBIONE 2.0; UZYTKOWNIK 2: DO ZROBIENIA 4.0;
+K) UZYTKOWNIK 3: NIC
 TU(0) = 1
 TU(1) = 1
 TU(2) = 1
@@ -99,18 +112,36 @@ PISZ NA BEBEN OD A+OD : D
 PISZ NA BEBEN OD A+OH : H
 POWTORZ : I=0(1)3
 ZERO = 0
-U = 1
-(C, S) = WSM(TSK(), MTUI, U, MTDN, ZERO, MTHR)
+K) NOWE ZADANIE: NIC JESZCZE NIE WYLICZONE (TESTY IDA W JEDNYM PRZEBIEGU)
+PISZ NA BEBEN OD 78 : ZERO, ZERO
+( )=DBQ(USR())
+( )=WSM(TSK(), MTUI, MTDN, ZERO, MTHR, MUDC, MUDH)
+(OC) = FOF(USR(), MUDC)
+(OT) = FOF(USR(), MUDH)
+CZYTAJ Z BEBNA OD UA(0)+OC : C
+CZYTAJ Z BEBNA OD UA(0)+OT : S
 ( )=ASM(2, C)
 ( )=AEQ(1.75, S)
-U = 2
-(C, S) = WSM(TSK(), MTUI, U, MTDN, ZERO, MTHR)
+CZYTAJ Z BEBNA OD UA(1)+OC : C
+CZYTAJ Z BEBNA OD UA(1)+OT : S
 ( )=ASM(1, C)
 ( )=AEQ(4.0, S)
-U = 3
-(C, S) = WSM(TSK(), MTUI, U, MTDN, ZERO, MTHR)
+CZYTAJ Z BEBNA OD UA(2)+OC : C
+CZYTAJ Z BEBNA OD UA(2)+OT : S
 ( )=ASM(0, C)
 ( )=AEQ(0.0, S)
+K) JSON WIE, ZE TE POLA TABELI USERS SA W TYM ZADANIU WYLICZONE
+CZYTAJ Z BEBNA OD 78 : TA, MS
+( )=ASM(1, TA)
+( )=ASM(2*MUDC + 2*MUDH, MS)
+K) ->ORDERBY('TODO_HOURS', 'DESC'): 4.0, 1.75, 0
+DESC = 2
+( )=DBO(MUDH, DESC)
+(*L, N) = DBG(ZERO, 3)
+( )=ASM(3, N)
+( )=ASM(UA(1), L(0))
+( )=ASM(UA(0), L(1))
+( )=ASM(UA(2), L(2))
 WROC
 PODPROGRAM : ( )=TRD(X)
 CALKOWITE : MTUI

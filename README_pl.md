@@ -22,12 +22,12 @@ curl -X POST localhost:7683/api/tasks -d '{"title":"Port Laravela – ZAM-41","h
 - 404 i 405 z komunikatami jak w Laravelu (POST na `/api/tasks/12` to 405, bo store nie ma `{id}`), `400 Malformed JSON.`
 - Walidacja z opisu modelu (typ, długość, wymagane, min, max): `422 {"message":"The hours field must not be greater than 24.","errors":{"hours":[...]}}`.
 - Jedna linia na endpoint, z bramką uprawnień (`PUB`, `ATH`, `SLF`, w przykładzie `TOW`, `ISA`, `UPL`) → 401 `Unauthenticated.` / 403 `This action is unauthorized.`
-- Query builder `DBQ`/`DBW`/`DBO`/`DBG`, eager loading (`with('admin')` jednym przeglądem bębna na stronę) i `withCount('tasks')` z sortowaniem `?sort=-tasks_count`. `withCount`/`withSum` z `where` (zadania do zrobienia i ich godziny) to podzapytanie na każdego użytkownika, jeden przegląd bębna na każde, jak w SQL, bez listy w pamięci.
+- Query builder `DBQ`/`DBW`/`DBO`/`DBG`, eager loading (`with('admin')` jednym przeglądem bębna na stronę) i `withCount('tasks')`, także z `where`, oraz `withSum` (zadania do zrobienia i ich godziny). Ich wyniki to pola wyliczane modelu (`FILL=3`, po słowie, ułamkowe po dwa): zanim zapytanie ruszy, dostają je wszystkie wiersze w jednym przeglądzie dzieci, więc sortują się i filtrują jak każde pole (`?sort=-todo_hours`) i nie potrzebują listy w pamięci. JSON pokazuje je tylko w żądaniu, które je wyliczyło, tak jak w Laravelu `tasks_count` jest dopiero po `withCount`.
 - Klucze obce: drugi wymiar pola całkowitego to numer tabeli rodzica. `W=1` to `foreignId()->constrained()->restrictOnDelete()`, a `W=-1` to `cascadeOnDelete()`. Daje to regułę `exists` (`The selected user id is invalid.`). `DELETE` rodzica, na którego wskazuje klucz z restrict, kończy się błędem jak z SQLite: `500 SQLSTATE[23000]: Integrity constraint violation: 19 FOREIGN KEY constraint failed (…delete from "users" where "id" = 9)`. Kaskada idzie na dowolną głębokość (dzieci dziecka też znikają), a klucz z restrict gdziekolwiek w tym drzewie blokuje całe usunięcie, więc nic nie znika do połowy. W przykładzie sesje mają cascade; zadania usuwa razem z kontem `UserController@destroy` (`$user->tasks()->delete()`), a admina restrict nie pozwala usunąć, dopóki ma rolę.
 - Migracje frameworka: `users` i `sessions` (tabele 1 i 2), przed migracjami aplikacji.
 - Hasła: typ pola 4 to `'hashed'` + `$hidden`. Działają `Hash::make` i `Hash::check` w SAKO.
 - Logowanie jak Sanctum: `POST /api/login` daje token `id|sekret`, który potem idzie w `Authorization: Bearer …`. Do tego `GET /api/user`, `POST /api/logout` i zmiana hasła `PUT /api/password` z polami `old`, `new`, `repeat`.
-- `$fillable`: kolumna w opisie pola (0 guarded, czyli ignorowane; 1 fillable; 2 tylko przy tworzeniu, potem `The password field is prohibited.`).
+- `$fillable`: kolumna w opisie pola (0 guarded, czyli ignorowane; 1 fillable; 2 tylko przy tworzeniu, potem `The password field is prohibited.`; 3 wyliczane przez `withCount`/`withSum`, też guarded).
 - Zadania należą do użytkownika: `user_id` ustawia kontroler z tokenu, a bramka `TOW` (policy) wpuszcza tylko właściciela.
 - `created_at` / `updated_at` (typ pola 5): czas podaje operator (`date +%s`), a SAKO samo liczy z niego datę ISO `2026-12-06T18:01:01.000000Z` (algorytm dni → data).
 - Reguły `unique` (np. email, `The email has already been taken.`) i zakres liczb całkowitych (`must be between …`).
@@ -109,7 +109,7 @@ KONIEC
 | +1, +2 | długość tekstu, drugi wymiar (hasło: koszt; czas: 1 przy tworzeniu, 2 też przy zmianie; liczba całkowita: tabela rodzica, czyli klucz obcy, ujemna dla cascade) |
 | +3 | reguły: 1 wymagane (brak przy POST/PUT albo pusty tekst → 422), 2 unique, 3 oba |
 | +4, +5 / +6, +7 | czy min, min / czy max, max (dla tekstu min to długość) |
-| +8 | fillable: 0 guarded (ignorowane), 1 tak, 2 tylko przy POST (inaczej 422 prohibited) |
+| +8 | fillable: 0 guarded (ignorowane), 1 tak, 2 tylko przy POST (inaczej 422 prohibited), 3 wyliczane (`withCount`/`withSum`; guarded, w JSON dopiero po wyliczeniu) |
 | +10, +11… | długość i litery nazwy pola |
 
 Dane opisu siedzą w `TABLICA`, gdzie wszystko od litery do `=` lub `:` jest komentarzem (G 73), więc schemat wygląda tak:
@@ -196,11 +196,13 @@ Bycie adminem to sprawa aplikacji, nie frameworka: przykład ma tabelę `admins`
 | 5, 6 | zalogowany użytkownik i jego sesja (z tokenu), 0 = gość |
 | 10–14 | metoda, obsłużone, id, zasób pasuje (405), tryb |
 | 20–61 | nazwa zasobu z URI |
+| 78, 79 | pola wyliczane w tym żądaniu (`withCount`/`withSum`): tabela i maska pól |
 | 80, 82 | początek i koniec treści |
 | 100–300 | ścieżka |
 | 5632–5951 | stan query buildera: tabela, warunki (do 8), układ pól (do 40), teksty do filtrów (do 4) |
 | 5952–6079 | rate limiter: 32 klucze (użytkownik, IP gościa, 5000000+id dla prób logowania), licznik, początek okna |
-| 6144–7039, 7040–7935 | eager loading: `hasOne` i `withCount` dla każdego wiersza puli |
+| 6144–7039 | eager loading: `hasOne` dla każdego wiersza puli |
+| 7040–7935 | wolne (był `withCount`, teraz pola wyliczane w wierszach) |
 | 7936–8103 | klucze obce tabel (odświeżane przy każdym `migrate`) |
 | 8104–8191 | liczniki testów (tylko `./application-dev`) |
 | 512–1023 | obiekt z żądania (słowo 1: maska przysłanych pól); zerowany po żądaniu |
@@ -214,7 +216,7 @@ Obiekt logicznie: `[tabela, maska, pole 0 (id), pole 1, …]`, CALKOWITE 1 słow
 
 Wiersz puli: słowo 0 to `T` (głowa obiektu tabeli T), `-T` (kontynuacja) albo 0 (wolny), słowo 63 to adres następnego wiersza. Głowa niesie słowa logiczne 0–62, a każda kontynuacja kolejne 62. `LAD(A, OFF)` zamienia przesunięcie logiczne na adres po łańcuchu. `LAW` robi to samo przy zapisie i dokłada pierwszy wolny wiersz, gdy łańcuch się kończy. `ORD`/`OWR` czytają i piszą dłuższe pola. Liczby i hasła nie przecinają granicy wiersza (`FOF` je wyrównuje), tekst tak. Wiersze dochodzą tylko pod to, co zapisane: krótkie zadanie zajmuje 1 wiersz, opis na 100 znaków 3 wiersze, pełne 400 znaków 8.
 
-Dlaczego 64 słowa, a nie 32 czy 16: użytkownik (47 słów) i zadanie (44 + opis) i tak wypełniają wiersz z 64 słów, a w mniejszych wierszach zajmują tyle samo albo więcej, bo każdy wiersz wydaje 2 słowa na znacznik tabeli i dowiązanie. Zmalałyby tylko małe obiekty (sesja ma 11 słów, rola admina 4): na danych przykładu to 8% oszczędności przy 32 słowach i 20% przy 16. Za to każdy `find`, który przegląda całą pulę, szedłby przez 2× albo 4× więcej wierszy, a tablice eager loadingu na każdy wiersz puli nie zmieściłyby się poniżej 8192.
+Dlaczego 64 słowa, a nie 32 czy 16: użytkownik (51 słów z wyliczanymi licznikami zadań) i zadanie (44 + opis) i tak wypełniają wiersz z 64 słów, a w mniejszych wierszach zajmują tyle samo albo więcej, bo każdy wiersz wydaje 2 słowa na znacznik tabeli i dowiązanie. Zmalałyby tylko małe obiekty (sesja ma 11 słów, rola admina 4): na danych przykładu to 8% oszczędności przy 32 słowach i 20% przy 16. Za to każdy `find`, który przegląda całą pulę, szedłby przez 2× albo 4× więcej wierszy, a tablice eager loadingu na każdy wiersz puli nie zmieściłyby się poniżej 8192.
 
 ```
 wiersze (nr, typ, następny): (0, 1, -)                    Ada: cały użytkownik w jednym wierszu (e-mail w bajtach)
@@ -285,7 +287,7 @@ SAKO rozróżnia podprogramy po pierwszych 3 znakach nazwy, a zmienne po 4. To c
 
 ## Dalej
 
-- Kompilator ZAM-41 (`sako -k`, sako.rs) przyjmuje cały program: rozdziały nakładają się w pamięci [G 215–216], a każdy mieści się w 856–32 768 (najciaśniej użytkownicy, 6 461 słów zapasu). `make test SAKO="sako -k"` przechodzi, a skompilowane `./application` odpowiada na ciąg żądań i komend z wydrukiem i bębnem identycznym jak w interpreterze. Wywołania funkcji formalnych idą przez `MODEL_VALUE` i `GATE_VALUE`, bo każde takie wywołanie kompiluje się w gałąź na każdą funkcję przekazywaną w rozdziale przez nazwę, a program główny nie ma bloków, bo kompilator rezerwuje je w każdym rozdziale. Bloki podprogramów są statyczne i się sumują, więc podprogramy, które nigdy nie działają naraz, dzielą jeden: jeden bufor żądania dla HTTP i konsoli, klucz i wartość w jednym bloku parsera JSON, bajty rozpakowywane od razu do bloku wołającego. Dalej: typowy ZAM-41 zostawiał programowi 856–15 872 (`PAO : 15872`); dziś mieści się tak 5 z 10 rozdziałów (0, migracje i trzy rozdziały testów).
+- Kompilator ZAM-41 (`sako -k`, sako.rs) przyjmuje cały program: rozdziały nakładają się w pamięci [G 215–216], a każdy mieści się w 856–32 768 (najciaśniej użytkownicy, 7 109 słów zapasu). `make test SAKO="sako -k"` przechodzi, a skompilowane `./application` odpowiada na ciąg żądań i komend z wydrukiem i bębnem identycznym jak w interpreterze. Wywołania funkcji formalnych idą przez `MODEL_VALUE` i `GATE_VALUE`, bo każde takie wywołanie kompiluje się w gałąź na każdą funkcję przekazywaną w rozdziale przez nazwę, a program główny nie ma bloków, bo kompilator rezerwuje je w każdym rozdziale. Bloki podprogramów są statyczne i się sumują, więc podprogramy, które nigdy nie działają naraz, dzielą jeden: jeden bufor żądania dla HTTP i konsoli, klucz i wartość w jednym bloku parsera JSON, bajty rozpakowywane od razu do bloku wołającego. Dalej: typowy ZAM-41 zostawiał programowi 856–15 872 (`PAO : 15872`); dziś mieści się tak 5 z 10 rozdziałów (0, migracje i trzy rozdziały testów).
 - Wygasanie tokenów.
 - Zamiana `od`/`awk` na `mod_sed` w Apache.
 - `sakosan route:cache`: kompilator tras SAKO → SAKO.

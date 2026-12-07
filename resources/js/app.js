@@ -273,20 +273,20 @@ function usersView() {
   const open = row => go('/app/users/' + row.id);
   return [
     h('h1', {}, 'Users'),
-    h('p', { class: 'sub' }, 'Sorting, filters, task counts (withCount), hours still to do (withSum) and pages come from the backend: ',
+    h('p', { class: 'sub' }, 'Sorting, filters, task counts (withCount), hours still to do (withSum, computed fields you can sort by) and pages come from the backend: ',
       h('code', {}, 'QUERY /api/users'), ' with the body ', h('code', {}, JSON.stringify(usersQuery()))),
     h('div', { class: 'card table-wrap' }, h('table', { class: 'users' },
       h('thead', {},
         h('tr', {}, th('id', 'id', two), th('name', 'Name', two), th('email', 'Email', two), h('th'),
           h('th', { colspan: 2, class: 'group' }, 'To do'), th('created_at', 'Created', two), h('th', two, 'Role')),
-        h('tr', {}, th('tasks_count', 'Tasks', { class: 'num' }), h('th', { class: 'num' }, 'cnt'), h('th', { class: 'num' }, 'h')),
+        h('tr', {}, th('tasks_count', 'Tasks', { class: 'num' }), th('todo_count', 'cnt', { class: 'num' }), th('todo_hours', 'h', { class: 'num' })),
         h('tr', { class: 'filters-row' }, h('td'), h('td', {}, filterInput('name')), h('td', {}, filterInput('email')), h('td'), h('td'), h('td'), h('td'), h('td'))),
       h('tbody', {}, u.rows.length ? u.rows.map(r => h('tr', { class: 'click', onclick: () => open(r) },
         h('td', { class: 'mono' }, r.id),
         cut(r.name, link('/app/users/' + r.id, { class: 'link', onclick: e => e.stopPropagation() }, r.name)),
         cut(r.email),
         h('td', { class: 'mono num' }, r.tasks_count), h('td', { class: 'mono num' }, r.todo_count),
-        h('td', { class: 'mono num' }, r.todo_hours == null ? '—' : round2(r.todo_hours)),
+        h('td', { class: 'mono num' }, r.todo_count ? round2(r.todo_hours) : '—'),
         h('td', { class: 'mono' }, whenLines(r.created_at)),
         h('td', {}, r.admin_id != null ? h('span', { class: 'badge' }, 'admin') : h('span', { class: 'muted' }, '—'))))
         : h('tr', {}, h('td', { colspan: 8, class: 'empty' }, 'Nobody matches the filters.'))))),

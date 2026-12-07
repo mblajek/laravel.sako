@@ -7,7 +7,7 @@ GDY X = 0 : 90, INACZEJ 1
 90) TEKST
 a user fits one drum row: UTF-24 name, email in bytes
 WROC
-1) ( )=ASM(6, USR(0))
+1) ( )=ASM(9, USR(0))
 ( )=ASM(1, USR(1))
 (SZ) = FSZ(USR(), 1)
 ( )=ASM(21, SZ)
@@ -17,6 +17,9 @@ WROC
 ( )=ASM(36, OFF)
 (OFF) = FOF(USR(), 6)
 ( )=ASM(47, OFF)
+K) Z POLAMI WYLICZANYMI (TASKS_COUNT, TODO_COUNT, TODO_HOURS) 51 SLOW: DALEJ JEDEN WIERSZ
+(OFF) = FOF(USR(), 9)
+( )=ASM(51, OFF)
 (OFF) = PAD(60, 7)
 ( )=ASM(63, OFF)
 WROC

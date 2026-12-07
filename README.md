@@ -31,10 +31,10 @@ curl -X POST localhost:7683/api/tasks -d '{"title":"Laravel port – ZAM-41","ho
 **Models, validation, database**
 - Validation from the model description (type, length, required, min, max): `422 {"message":"The hours field must not be greater than 24.","errors":{"hours":[...]}}`.
 - `unique` (e.g. email, `The email has already been taken.`, case-insensitive like a `*_ci` collation) and the integer range (`must be between …`).
-- `$fillable`: a column in the field description (0 guarded, i.e. ignored; 1 fillable; 2 only on create, then `The password field is prohibited.`).
+- `$fillable`: a column in the field description (0 guarded, i.e. ignored; 1 fillable; 2 only on create, then `The password field is prohibited.`; 3 computed by `withCount`/`withSum`, guarded too).
 - Foreign keys: the second dimension of an integer field is the parent table. `W=1` is `foreignId()->constrained()->restrictOnDelete()`, `W=-1` is `cascadeOnDelete()`. This also gives the `exists` rule (`The selected user id is invalid.`). Deleting a parent that a restrict key points to fails like SQLite: `500 SQLSTATE[23000]: Integrity constraint violation: 19 FOREIGN KEY constraint failed (…delete from "users" where "id" = 9)`. Cascades go any number of levels deep (a child's own cascade children go too), and a restrict key anywhere in that tree blocks the whole delete, so nothing is deleted halfway. In the example, sessions cascade; `UserController@destroy` deletes the tasks with the user (`$user->tasks()->delete()`), unless something else, such as the admin role, restricts it.
 - `created_at` / `updated_at` (field type 5): the operator supplies the time (`date +%s`) and SAKO computes the ISO date `2026-12-06T18:01:01.000000Z` itself (days → civil date).
-- Query builder `DBQ`/`DBW`/`DBO`/`DBG`, eager loading (`with('admin')` with one drum scan per page) and `withCount('tasks')` with `?sort=-tasks_count`. `withCount`/`withSum` with a `where` (tasks still to do and their hours) run as a subquery per user, one drum scan each, as SQL would, with no list in memory.
+- Query builder `DBQ`/`DBW`/`DBO`/`DBG`, eager loading (`with('admin')` with one drum scan per page) and `withCount('tasks')`, also with a `where`, and `withSum` (tasks still to do and their hours). Their results are computed fields of the model (`FILL=3`, a word each, two for a float): before the query runs they are filled in for every row in one pass over the children, so they sort and filter like any field (`?sort=-todo_hours`) and need no list in memory. JSON shows them only in a request that computed them, as Laravel has `tasks_count` only after `withCount`.
 - Query string like `spatie/laravel-query-builder` plus `->paginate()`: `GET /api/users?filter[name]=ł&sort=-created_at&page=2&per_page=10` returns `{"data":[…],"links":{…},"meta":{"current_page":2,…,"total":40}}`. Text filters are case-insensitive "contains", Polish letters included; several filters combine with AND.
 - Relations: `hasMany`, `hasOne`, `belongsTo` and eager loading into JSON (`GET /api/user` returns the user with `"tasks":[...]`).
 - One row pool on the drum (896 × 64 words) shared by all tables. Long objects take continuation rows when they do not fit: `description` holds 400 characters. A deleted object frees its rows, and ids keep growing (autoincrement). Freed rows are zeroed, so a deleted user's email and password hash do not stay in the drum file; a text that got shorter leaves no old tail behind it either, and gives its spare continuation rows back. Queries and `hasMany` return every matching object (up to the whole pool); a page holds up to 100.
@@ -118,7 +118,7 @@ KONIEC
 | +1, +2 | text length, second dimension (password: cost; timestamp: 1 on create, 2 also on update; integer: parent table, i.e. a foreign key, negative for cascade) |
 | +3 | rules: 1 required (missing on POST/PUT or empty text → 422), 2 unique, 3 both |
 | +4, +5 / +6, +7 | has min, min / has max, max (for text, min is the length) |
-| +8 | fillable: 0 guarded (ignored), 1 yes, 2 only on POST (otherwise 422 prohibited) |
+| +8 | fillable: 0 guarded (ignored), 1 yes, 2 only on POST (otherwise 422 prohibited), 3 computed (`withCount`/`withSum`; guarded, in JSON only once computed) |
 | +10, +11… | length and letters of the field name |
 
 The description lives in a `TABLICA`, where everything from a letter up to `=` or `:` is a comment (G 73), so a schema looks like this:
@@ -198,6 +198,7 @@ Being an admin is the application's business, not the framework's: the example h
 | 10–14 | method, handled, id, resource matched (405), mode |
 | 15–19 | rate limit (remaining, limit, `Retry-After`), response status for the log, QUERY method flag |
 | 20–61 | resource name from the URI |
+| 78, 79 | computed fields filled in this request (`withCount`/`withSum`): table and field mask |
 | 80, 82 | start and end of the body |
 | 84, 86 | query string: start and end in the request bytes |
 | 88, 90 | time from the operator (seconds since 1970, a float), hash of the client's IP address |
@@ -214,7 +215,8 @@ Being an admin is the application's business, not the framework's: the example h
 | 5632–5951 | query builder state: table, conditions (up to 8), field layout (up to 40), filter texts (up to 4) |
 | 5952–6079 | rate limiter: 32 keys (user, guest IP, 5000000+id for login attempts), counter, window start |
 | 6080–6143 | console: current namespace while listing |
-| 6144–7039, 7040–7935 | eager loading: `hasOne` and `withCount` per pool row |
+| 6144–7039 | eager loading: `hasOne` per pool row |
+| 7040–7935 | free (was `withCount`, now computed fields in the rows) |
 | 7936–8103 | foreign keys of the tables (refreshed on every `migrate`) |
 | 8104–8191 | test counters (`./application-dev` only) |
 | 8192–65535 | pool of 896 rows × 64 words shared by all tables |
@@ -223,7 +225,7 @@ An object, logically: `[table, mask, field 0 (id), field 1, …]`; CALKOWITE tak
 
 A pool row: word 0 is `T` (head of an object of table T), `-T` (continuation) or 0 (free); word 63 is the address of the next row. The head carries logical words 0–62, each continuation the next 62. `LAD(A, OFF)` turns a logical offset into an address along the chain. `LAW` does the same for writing and appends the first free row when the chain ends. `ORD`/`OWR` read and write longer fields. Numbers and passwords never cross a row boundary (`FOF` aligns them), text does. Rows are added only for what is written: a short task takes 1 row, a 100-character description 3 rows, a full 400-character one 8.
 
-Why 64 words and not 32 or 16: a user (47 words) and a task (44 + its description) fill a 64-word row anyway, and with smaller rows they take the same space or more, because every row spends 2 words on its table mark and the link. Only small objects would shrink (a session is 11 words, an admin role 4), which on the example data saves 8% with 32-word rows and 20% with 16-word ones. In exchange every `find`, which scans the whole pool, would go through 2× or 4× more rows, and the per-row eager loading tables would not fit below 8192.
+Why 64 words and not 32 or 16: a user (51 words with its computed task counters) and a task (44 + its description) fill a 64-word row anyway, and with smaller rows they take the same space or more, because every row spends 2 words on its table mark and the link. Only small objects would shrink (a session is 11 words, an admin role 4), which on the example data saves 8% with 32-word rows and 20% with 16-word ones. In exchange every `find`, which scans the whole pool, would go through 2× or 4× more rows, and the per-row eager loading tables would not fit below 8192.
 
 ```
 rows (no, type, next): (0, 1, -)                    Ada: the whole user in one row (email in bytes)
@@ -294,7 +296,7 @@ SAKO tells subroutines apart by their first 3 characters and variables by their 
 
 ## Next
 
-- The ZAM-41 compiler (`sako -k`, sako.rs) takes the whole program: chapters overlap in memory [G 215–216], and each fits in 856–32 768 (the tightest, users, has 6 461 words to spare). `make test SAKO="sako -k"` passes, and the compiled `./application` answers a sequence of requests and commands with output and drum identical to the interpreter. Calls of formal functions go through `MODEL_VALUE` and `GATE_VALUE`, because every such call compiles into a branch for every function passed by name in the chapter, and the main program has no blocks, because the compiler reserves those in every chapter. Subroutine blocks are static and add up, so routines that never run at the same time share one: one request buffer for HTTP and the console, a key and a value in one block in the JSON parser, bytes unpacked straight into the caller's block. Next: a typical ZAM-41 left a program 856–15 872 (`PAO : 15872`); 5 of the 10 chapters fit that today (0, migrate and three test chapters).
+- The ZAM-41 compiler (`sako -k`, sako.rs) takes the whole program: chapters overlap in memory [G 215–216], and each fits in 856–32 768 (the tightest, users, has 7 109 words to spare). `make test SAKO="sako -k"` passes, and the compiled `./application` answers a sequence of requests and commands with output and drum identical to the interpreter. Calls of formal functions go through `MODEL_VALUE` and `GATE_VALUE`, because every such call compiles into a branch for every function passed by name in the chapter, and the main program has no blocks, because the compiler reserves those in every chapter. Subroutine blocks are static and add up, so routines that never run at the same time share one: one request buffer for HTTP and the console, a key and a value in one block in the JSON parser, bytes unpacked straight into the caller's block. Next: a typical ZAM-41 left a program 856–15 872 (`PAO : 15872`); 5 of the 10 chapters fit that today (0, migrate and three test chapters).
 - Token expiry.
 - Replacing `od`/`awk` with `mod_sed` in Apache.
 - `sakosan route:cache`: a SAKO → SAKO route compiler.
