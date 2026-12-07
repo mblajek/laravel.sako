@@ -24,10 +24,12 @@ make -s build >/dev/null || exit 1
 
 # The drum is copied before every command (a few hundred KB; sako replaces the file by an
 # atomic rename, so cp sees a whole drum) and the copy is kept only on #OPERATOR BACKUP.
+# The copy waits in var/tmp (ignored by git), in case this script is killed midway.
 drum=$(sed -n 's/^beben *= *[^:;]*:\([^ ;]*\).*/\1/p' sako.ini)
 copy=
 if [ -n "$drum" ] && [ -s "$drum" ]; then
-    copy=$(mktemp "$drum.XXXXXX")
+    mkdir -p var/tmp
+    copy=$(mktemp var/tmp/drum.XXXXXX)
     cp -p "$drum" "$copy"
 fi
 trap '[ -z "$copy" ] || rm -f "$copy"' EXIT
@@ -42,7 +44,7 @@ out=$({
         END { print n + 1; for (i = 0; i < n; i++) printf "%s ", b[i]; print 0; print "*" }'
 } | ./application 2> >(grep -v -e '^ZMIEN SZPULE NA' -e '^\*\** X[ZPC] (wiersz [0-9]*)$' >&2) | awk -v raw=1 -f framework/cgi/decode.awk) || rc=$?
 
-if grep -q '#OPERATOR BACKUP' <<<"$out" && [ -n "$copy" ]; then
+if grep -qx '#OPERATOR BACKUP' <<<"$out" && [ -n "$copy" ]; then
     mkdir -p database/backups
     backup=database/backups/beben-$(date +%Y-%m-%d-%H%M%S).bin
     mv "$copy" "$backup"
@@ -61,7 +63,7 @@ for f in $files; do
     if [ -e "$src/$f" ]; then printf '\n   ERROR  File [%s] already exists.\n\n' "$src/$f" >&2; exit 1; fi
     mkdir -p "$(dirname "$src/$f")"
 done
-awk -v src="$src" '/#OPERATOR BACKUP/ { sub(/#OPERATOR BACKUP/, ""); if ($0 == "") next }
+awk -v src="$src" '$0 == "#OPERATOR BACKUP" { next }
     /^#FILE / { f = src "/" $2; next } /^#END$/ { f = ""; next } f != "" { print > f; next } { print }' <<<"$out"
 if [ -n "$files" ]; then
     for f in $files; do

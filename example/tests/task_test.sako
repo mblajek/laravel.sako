@@ -218,12 +218,12 @@ PODPROGRAM : ( )=TTR(X)
 CALKOWITE : MTDS, TTXT
 MTDS = 7
 TTXT = 3
-CALKOWITE : X, TSK(), A, ID, T, MSK, F, V, TB, N, OFF, I, NX, W, Q
+CALKOWITE : X, TSK(), A, ID, T, MSK, F, V, TB, N, OFF, I, NX, W, Q, S, Z
 BLOK (499) : V
 BLOK (511) : TB
 GDY X = 0 : 90, INACZEJ 1
 90) TEKST
-a shorter text gives its continuation rows back, freed rows are wiped
+a shorter text gives its rows back and leaves no old tail, freed rows are wiped
 WROC
 1) F = 2
 ( )=SCH(TSK(), F)
@@ -242,9 +242,22 @@ Q = 0
 GDY NX > 0 : 2, INACZEJ 3
 2) Q = 1
 3) ( )=ATR(Q)
-K) ZMIANA NA 5 ZNAKOW (JAK COPY_FIELDS), POTEM TRIM_ROWS
+K) ZMIANA NA 5 ZNAKOW JAK W UPDATE: OBIEKT Z ZADANIA (512) Z MASKA OPISU, COPY_FIELDS,
+K) TRIM_ROWS; STARE ZNAKI ZA NOWYMI (DALEJ W GLOWIE) MAJA BYC ZEROWANE
+S = 512
+MSK = 2*MTDS
 N = 5
-PISZ NA BEBEN OD A+OFF : N
+PISZ NA BEBEN OD S+1 : MSK
+PISZ NA BEBEN OD S+OFF : N
+*) Q = 97 + I
+PISZ NA BEBEN OD S+OFF+1+I : Q
+POWTORZ : I=0(1)4
+Z = 0
+( )=CPY(TSK(), S, A, Z)
+CZYTAJ Z BEBNA OD A+OFF+6 : W
+( )=ASM(0, W)
+CZYTAJ Z BEBNA OD A+62 : W
+( )=ASM(0, W)
 ( )=TRM(TSK(), A)
 CZYTAJ Z BEBNA OD A+63 : Q
 ( )=ASM(0, Q)
