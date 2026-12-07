@@ -294,6 +294,7 @@ SAKO tells subroutines apart by their first 3 characters and variables by their 
 
 ## Next
 
+- Under the ZAM-41 compiler (`sako -k`, sako.rs) every chapter fits in memory on its own: the largest, users (chapter 11), takes 32 287 of 32 768 words, and the test chapters run compiled with output and drum identical to the interpreter. The whole program is still refused (95 622 words), because the compiler lays the chapters one after another; loading a chapter in place of the previous one [G 215–216] is on the sako.rs side. Calls of formal functions go through `MODEL_VALUE` and `GATE_VALUE` for the same reason: every such call compiles into a branch for every function passed by name in the chapter.
 - Token expiry.
 - Replacing `od`/`awk` with `mod_sed` in Apache.
 - `sakosan route:cache`: a SAKO → SAKO route compiler.
