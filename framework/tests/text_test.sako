@@ -14,8 +14,7 @@ WROC
 ( )=ASM(49, LOW(49))
 WROC
 PODPROGRAM : ( )=TUD(X)
-CALKOWITE : X, B, V, S, L, I
-BLOK (2047) : B
+CALKOWITE : X, V, S, L, I
 BLOK (499) : V
 TABLICA (8) : S
 PROC=37 C=67 PIEC=53 PROC=37 OSIEM=56 DWA=50 A=97 PLUS=43 B=98
@@ -24,9 +23,9 @@ GDY X = 0 : 90, INACZEJ 1
 90) TEKST
 url decoding turns %C5%82 into one letter and + into a space
 WROC
-1) *) B(I) = S(I)
-POWTORZ : I=0(1)8
-(L) = URD(*B, 0, 9, *V, 499)
+K) BAJTY JAK W ZADANIU: NA BEBNIE OD 1024
+1) PISZ NA BEBEN OD 1024 : *S
+(L) = URD(0, 9, *V, 499)
 ( )=ASM(4, L)
 ( )=ASM(322, V(0))
 ( )=ASM(97, V(1))
@@ -133,8 +132,7 @@ OK = 1
 ( )=ATR(OK)
 WROC
 PODPROGRAM : ( )=TJS(X)
-CALKOWITE : X, B, V, S, Q, L, I, N
-BLOK (4095) : B
+CALKOWITE : X, V, S, Q, L, I, N
 BLOK (499) : V
 TABLICA (44) : S
 CUDZ=34 BS=92 U=117 D=68 OSIEM=56 TRZY=51 D=68 BS=92 U=117 D=68 E=69 ZERO=48 ZERO=48 CUDZ=34
@@ -146,20 +144,20 @@ GDY X = 0 : 90, INACZEJ 1
 90) TEKST
 a JSON surrogate pair is one character, a lone surrogate becomes U+FFFD
 WROC
-1) *) B(I) = S(I)
-POWTORZ : I=0(1)44
+K) BAJTY JAK TRESC ZADANIA: NA BEBNIE OD 1024
+1) PISZ NA BEBEN OD 1024 : *S
 N = 45
-(Q, L) = JST(*B, 0, N, *V)
+(Q, L) = JST(0, N, *V)
 ( )=ASM(1, L)
 ( )=ASM(128512, V(0))
-(Q, L) = JST(*B, 14, N, *V)
+(Q, L) = JST(14, N, *V)
 ( )=ASM(1, L)
 ( )=ASM(65533, V(0))
-(Q, L) = JST(*B, 22, N, *V)
+(Q, L) = JST(22, N, *V)
 ( )=ASM(2, L)
 ( )=ASM(65533, V(0))
 ( )=ASM(120, V(1))
-(Q, L) = JST(*B, 31, N, *V)
+(Q, L) = JST(31, N, *V)
 ( )=ASM(2, L)
 ( )=ASM(65533, V(0))
 ( )=ASM(57344, V(1))

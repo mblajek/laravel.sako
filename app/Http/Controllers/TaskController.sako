@@ -12,8 +12,10 @@ MTUI = 4
 EQ = 1
 MTDN = 2
 ASC = 1
-CALKOWITE : M(), A, R, L, N, U
-BLOK (895) : L
+CALKOWITE : M(), A, R, L, N, U, O, K, I
+K) WSZYSTKIE MOJE ZADANIA, WYPISYWANE PO 100 (GET_ROWS OD O): LISTA NA CALA PULE NIE
+K) ZMIESCILABY SIE W ROZDZIALE (PAMIEC ZAM-41)
+BLOK (99) : L
 GDY A > 0 : 9, INACZEJ 1
 1) CZYTAJ Z BEBNA OD BUSR : U
 X = U
@@ -21,9 +23,24 @@ X = U
 ( )=DBW(MTUI, EQ, X)
 ( )=DBO(MTDN, ASC)
 ( )=DBR(M())
-(*L, N) = DBG(0, 896)
 ( )=HDR(200)
-( )=JLS(M(), *L, N)
+TEKST
+{"data":[
+O = 0
+K = 0
+2) (*L, N) = DBG(O, 100)
+GDY N > 0 : 3, INACZEJ 5
+3) *) GDY K > 0 : 31, INACZEJ 32
+31) TEKST
+,
+32) ( )=JOB(M(), L(I))
+K = K + 1
+POWTORZ : I=0(1)N-1
+O = O + N
+GDY N = 100 : 2, INACZEJ 5
+5) TEKST
+]}
+LINIA
 WROC
 9) ( )=IDX(M(), A, R)
 WROC
