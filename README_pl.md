@@ -23,7 +23,7 @@ curl -X POST localhost:7683/api/tasks -d '{"title":"Port Laravela – ZAM-41","h
 - Walidacja z opisu modelu (typ, długość, wymagane, min, max): `422 {"message":"The hours field must not be greater than 24.","errors":{"hours":[...]}}`.
 - Jedna linia na endpoint, z bramką uprawnień (`PUB`, `ATH`, `SLF`, w przykładzie `TOW`, `ISA`, `UPL`) → 401 `Unauthenticated.` / 403 `This action is unauthorized.`
 - Query builder `DBQ`/`DBW`/`DBO`/`DBG`, eager loading (`with('admin')` jednym przeglądem bębna na stronę) i `withCount('tasks')` z sortowaniem `?sort=-tasks_count`.
-- Klucze obce: drugi wymiar pola całkowitego to numer tabeli rodzica. `W=1` to `foreignId()->constrained()->restrictOnDelete()`, a `W=-1` to `cascadeOnDelete()`. Daje to regułę `exists` (`The selected user id is invalid.`). `DELETE` rodzica, na którego wskazuje klucz z restrict, kończy się błędem jak z SQLite: `500 SQLSTATE[23000]: Integrity constraint violation: 19 FOREIGN KEY constraint failed (…delete from "users" where "id" = 9)`. W przykładzie sesje mają cascade; zadania usuwa jawnie `UserController@destroy` (`$user->tasks()->delete()`), a admina restrict nie pozwala usunąć, dopóki ma rolę.
+- Klucze obce: drugi wymiar pola całkowitego to numer tabeli rodzica. `W=1` to `foreignId()->constrained()->restrictOnDelete()`, a `W=-1` to `cascadeOnDelete()`. Daje to regułę `exists` (`The selected user id is invalid.`). `DELETE` rodzica, na którego wskazuje klucz z restrict, kończy się błędem jak z SQLite: `500 SQLSTATE[23000]: Integrity constraint violation: 19 FOREIGN KEY constraint failed (…delete from "users" where "id" = 9)`. Kaskada idzie na dowolną głębokość (dzieci dziecka też znikają), a klucz z restrict gdziekolwiek w tym drzewie blokuje całe usunięcie, więc nic nie znika do połowy. W przykładzie sesje mają cascade; zadania usuwa razem z kontem `UserController@destroy` (`$user->tasks()->delete()`), a admina restrict nie pozwala usunąć, dopóki ma rolę.
 - Migracje frameworka: `users` i `sessions` (tabele 1 i 2), przed migracjami aplikacji.
 - Hasła: typ pola 4 to `'hashed'` + `$hidden`. Działają `Hash::make` i `Hash::check` w SAKO.
 - Logowanie jak Sanctum: `POST /api/login` daje token `id|sekret`, który potem idzie w `Authorization: Bearer …`. Do tego `GET /api/user`, `POST /api/logout` i zmiana hasła `PUT /api/password` z polami `old`, `new`, `repeat`.
@@ -48,7 +48,7 @@ curl -X POST localhost:7683/api/tasks -d '{"title":"Port Laravela – ZAM-41","h
 - Testy w SAKO: `make test` (albo `./sakosan test`) dokleja `framework/tests` i `<app>/tests` do `./application-dev` z wbudowanym `sako-dev.ini` (osobny bęben `database/beben-dev.bin` i taśma `var/log/laravel-dev.tape`, jak `.env.testing`) i wypisuje wynik jak Pest (`PASS`, `✓`, `Failed asserting that 3 is identical to 4.`, `Tests: 13 passed (42 assertions)`).
 - Front bez zależności (`example/resources/`, pod `/app`, po angielsku): każdy ekran ma swój adres (`/app?done=0`, `/app/users?sort=-tasks_count&page=2`, `/app/users/5`), działają wstecz i dalej, a logo prowadzi na stronę powitalną `/`. Logowanie i rejestracja, moje zadania ze statystykami, filtrami, edycją i opisem, zmiana hasła, ekran przerwy technicznej. Admin dostaje listę użytkowników (sortowanie po kolumnach, też po liczbie zadań, filtry w nagłówkach, strony) i stronę użytkownika w układzie profilu z Jetstreamu: profil, rola admina, nowe hasło bez starego (tylko admin) i usunięcie konta. Formularze nie mają walidacji przeglądarki: błędy 422 przychodzą z SAKO i pokazują się przy polach.
 - Relacje: `hasMany`, `hasOne`, `belongsTo` i eager loading do JSON (`GET /api/user` zwraca użytkownika z `"tasks":[...]`).
-- Wspólna pula wierszy na bębnie (896 × 64 słowa) dla wszystkich tabel. Długie obiekty dokładają wiersze-kontynuacje, kiedy się nie mieszczą: `description` ma 400 znaków. Usunięty obiekt zwalnia wiersze, a id dalej rośnie (autoincrement).
+- Wspólna pula wierszy na bębnie (896 × 64 słowa) dla wszystkich tabel. Długie obiekty dokładają wiersze-kontynuacje, kiedy się nie mieszczą: `description` ma 400 znaków. Usunięty obiekt zwalnia wiersze, a id dalej rośnie (autoincrement). Zwolnione wiersze są zerowane, więc e-mail i hash hasła usuniętego użytkownika nie zostają w pliku bębna, a obiekt, któremu skrócił się tekst, oddaje zbędne kontynuacje. Zapytania i `hasMany` zwracają wszystkie pasujące obiekty (najwyżej całą pulę); strona ma do 100.
 - Dwa typy tekstu. `TEKST` (typ 3) to UTF-24: znak Unicode na 24-bitowe słowo (21 bitów mieści cały Unicode, z emoji), więc pole na N znaków zajmuje dokładnie 1 + N słów i nigdy nie zawodzi na nietypowych znakach. `BAJTY` (typ 6) trzyma znaki 0–255 po 3 w słowie: na e-maile, kody i tokeny (`users.email`); inny znak to 422 z komunikatem reguły `ascii` Laravela (`… must only contain single-byte alphanumeric characters and symbols.`). Z e-mailem w bajtach użytkownik mieści się w jednym wierszu bębna. Pakowanie bajtów i przepakowanie UTF-8 ↔ UTF-24 są w `framework/text.sako` (korzysta z nich też log).
 - Napisy w JSON przyjmują cały Unicode: 4-bajtowe UTF-8 i `\uXXXX`, z parami zastępczymi (`\ud83d\ude80` → 🚀); surogat bez pary staje się U+FFFD, jak w `TextDecoder` przeglądarki.
 - Komendy aplikacji (`routes/console.php`): `./sakosan app:report [id]`, `./sakosan app:admin <id> [--revoke]`.
@@ -147,7 +147,7 @@ CALKOWITE : TSK(), LGN(), LGO(), CUR(), PWD(), PUB(), ATH(), SLF(), TOW()
 ( )=DBQ(M())              K) Task::query()
 ( )=DBW(3, 3, 24.)        K) ->where('hours', '<=', 24)   OP: 1 = 2 < 3 <= 4 > 5 >= 6 <>
 ( )=DBO(2, 1)             K) ->orderBy('done')            1 rosnąco, 2 malejąco
-(*L, N) = DBG(0, 127)     K) ->offset(0)->limit(127)->get(): adresy obiektów na bębnie
+(*L, N) = DBG(0, 896)     K) ->get(): adresy obiektów na bębnie (najwyżej cała pula)
 ```
 
 Modelu nie da się zapisać jako liczby, więc `DBQ` zapisuje na bębnie numer tabeli i układ pól. Dalsze kroki potrzebują już tylko liczb. Tekst jest porównywany po pierwszych 3 znakach, a sortowanie jest stabilne.
@@ -214,6 +214,8 @@ Obiekt logicznie: `[tabela, maska, pole 0 (id), pole 1, …]`, CALKOWITE 1 słow
 
 Wiersz puli: słowo 0 to `T` (głowa obiektu tabeli T), `-T` (kontynuacja) albo 0 (wolny), słowo 63 to adres następnego wiersza. Głowa niesie słowa logiczne 0–62, a każda kontynuacja kolejne 62. `LAD(A, OFF)` zamienia przesunięcie logiczne na adres po łańcuchu. `LAW` robi to samo przy zapisie i dokłada pierwszy wolny wiersz, gdy łańcuch się kończy. `ORD`/`OWR` czytają i piszą dłuższe pola. Liczby i hasła nie przecinają granicy wiersza (`FOF` je wyrównuje), tekst tak. Wiersze dochodzą tylko pod to, co zapisane: krótkie zadanie zajmuje 1 wiersz, opis na 100 znaków 3 wiersze, pełne 400 znaków 8.
 
+Dlaczego 64 słowa, a nie 32 czy 16: użytkownik (47 słów) i zadanie (44 + opis) i tak wypełniają wiersz z 64 słów, a w mniejszych wierszach zajmują tyle samo albo więcej, bo każdy wiersz wydaje 2 słowa na znacznik tabeli i dowiązanie. Zmalałyby tylko małe obiekty (sesja ma 11 słów, rola admina 4): na danych przykładu to 8% oszczędności przy 32 słowach i 20% przy 16. Za to każdy `find`, który przegląda całą pulę, szedłby przez 2× albo 4× więcej wierszy, a tablice eager loadingu na każdy wiersz puli nie zmieściłyby się poniżej 8192.
+
 ```
 wiersze (nr, typ, następny): (0, 1, -)                    Ada: cały użytkownik w jednym wierszu (e-mail w bajtach)
                              (3, 3, -)                    zadanie bez opisu
@@ -237,11 +239,14 @@ sako-dev.ini      maszyna dev/testowa (osobny bęben i taśma), wbudowywana w ./
 sakosan           artisan: operator (make build, bajty polecenia na wejście, pliki, make test)
 ```
 
+## Język
+
+SAKO rozróżnia podprogramy po pierwszych 3 znakach nazwy, a zmienne po 4. To cecha języka, a nie coś do poprawienia później, stąd `TSK`, `IDX`, `TUP`.
+
 ## Ograniczenia (na razie)
 
-- Nazwy podprogramów mają 3 znaczące znaki, zmiennych 4. Stąd `TSK`, `IDX`, `TUP`.
-- Cała baza to 896 wierszy. `find` i zapytania przeglądają całą pulę, a wynik zapytania to najwyżej 127 obiektów. Obiekt ma najwyżej 512 słów logicznie (tyle mieści obiekt z żądania), a treść żądania 4096 bajtów. Skrócony tekst nie oddaje zbędnych już kontynuacji, dopóki obiekt nie zostanie usunięty.
-- Zapytanie: do 8 warunków, do 4 filtrów tekstowych po 39 znaków, model do 40 pól (opis tabeli ma 12 znaków nazwy). Kaskada usuwa jeden poziom.
+- Cała baza to 896 wierszy. `find` i zapytania przeglądają całą pulę (nie ma indeksów). Obiekt ma najwyżej 512 słów logicznie (tyle mieści obiekt z żądania), a treść żądania 4096 bajtów.
+- Zapytanie: do 8 warunków, do 4 filtrów tekstowych po 39 znaków, model do 40 pól (opis tabeli ma 12 znaków nazwy). Klucze obce: do 3 na tabelę, w tabelach 1–20.
 - `make:migration` odwołuje się do modelu o nazwie z 3 pierwszych liter (`create_posts_table` → `POS`), bo schemat tabeli opisuje model. Migracja bez modelu nie zbuduje się.
 - Log trzyma 10 szpul × 1000 wpisów; koniec zbioru trzeba znaleźć, czytając szpulę 0 do końca, bo `POSUN` za koniec taśmy to błąd.
 - Liczby ułamkowe w JSON mają 4 miejsca po kropce; brak wykładnika w parserze.

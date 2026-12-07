@@ -13,7 +13,7 @@ EQ = 1
 MTDN = 2
 ASC = 1
 CALKOWITE : M(), A, R, L, N, U
-BLOK (127) : L
+BLOK (895) : L
 GDY A > 0 : 9, INACZEJ 1
 1) CZYTAJ Z BEBNA OD BUSR : U
 X = U
@@ -21,7 +21,7 @@ X = U
 ( )=DBW(MTUI, EQ, X)
 ( )=DBO(MTDN, ASC)
 ( )=DBR(M())
-(*L, N) = DBG(0, 127)
+(*L, N) = DBG(0, 896)
 ( )=HDR(200)
 ( )=JLS(M(), *L, N)
 WROC

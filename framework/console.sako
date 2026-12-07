@@ -405,21 +405,28 @@ LINIA
 82) WROC
 K) ABOUT: SAKOSAN ABOUT -- JAK PHP ARTISAN ABOUT
 PODPROGRAM : ( )=ABT(X)
-CALKOWITE : X, CNT, DN, I, W, USED, TB
-BLOK (20) : TB
+CALKOWITE : X, CNT, DN, I, W, USED, TB, TR, FREE
+BLOK (20) : TB, TR
 GDY X = 1 : 90, INACZEJ 91
 90) TEKST
 Display basic information about your application
 WROC
 91) TB(=I) = 0
+TR(=I) = 0
 USED = 0
 I = 0
+K) TB: OBIEKTY TABELI (GLOWY), TR: WSZYSTKIE JEJ WIERSZE (GLOWY I KONTYNUACJE -T)
 1) CZYTAJ Z BEBNA OD 8192+64◊I : W
 GDY W = 0 : 4, INACZEJ 2
 2) USED = USED + 1
-GDY W > 0 : 3, INACZEJ 4
+GDY W > 0 : 3, INACZEJ 32
+32) W = 0 - W
+GDY W > 20 : 4, INACZEJ 33
+33) TR(W) = TR(W) + 1
+SKOCZ DO 4
 3) GDY W > 20 : 4, INACZEJ 31
 31) TB(W) = TB(W) + 1
+TR(W) = TR(W) + 1
 4) I = I + 1
 GDY I > 895 : 5, INACZEJ 1
 5) CZYTAJ Z BEBNA OD 1 : CNT
@@ -479,6 +486,12 @@ TEKST
 Used Rows ...........................................................
 DRUKUJ (8) : USED
 LINIA
+SPACJA 2
+TEKST
+Free Rows ...........................................................
+FREE = 896 - USED
+DRUKUJ (8) : FREE
+LINIA
 *) GDY TB(I) > 0 : 10, INACZEJ 11
 10) SPACJA 2
 TEKST
@@ -486,11 +499,15 @@ Table
 DRUKUJ (2) : I
 SPACJA 1
 TEKST
-..................................................
+.......................................
 DRUKUJ (6) : TB(I)
 SPACJA 1
 TEKST
-objects
+objects,
+DRUKUJ (4) : TR(I)
+SPACJA 1
+TEKST
+rows
 LINIA
 11) POWTORZ : I=1(1)20
 LINIA

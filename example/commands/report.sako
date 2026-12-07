@@ -23,7 +23,7 @@ MUNM = 1
 MUEM = 2
 CALKOWITE : X, USR(), TSK(), ARG(), ONLY, NU, NT, I, J, BA, TA, ID, DN, D
 CALKOWITE : OD, OH, LU, LT, PA
-BLOK (127) : LU, LT
+BLOK (895) : LU, LT
 GDY X = 1 : 90, INACZEJ 91
 90) TEKST
 Print a task report for all users (or for one: app:report <id>)
@@ -32,7 +32,7 @@ WROC
 (OD) = FOF(TSK(), MTDN)
 (OH) = FOF(TSK(), MTHR)
 ( )=DBQ(USR())
-(*LU, NU) = DBG(0, 127)
+(*LU, NU) = DBG(0, 896)
 LINIA
 GDY NU > 0 : 1, INACZEJ 99
 1) *) BA = LU(I)

@@ -32,12 +32,12 @@ curl -X POST localhost:7683/api/tasks -d '{"title":"Laravel port – ZAM-41","ho
 - Validation from the model description (type, length, required, min, max): `422 {"message":"The hours field must not be greater than 24.","errors":{"hours":[...]}}`.
 - `unique` (e.g. email, `The email has already been taken.`, case-insensitive like a `*_ci` collation) and the integer range (`must be between …`).
 - `$fillable`: a column in the field description (0 guarded, i.e. ignored; 1 fillable; 2 only on create, then `The password field is prohibited.`).
-- Foreign keys: the second dimension of an integer field is the parent table. `W=1` is `foreignId()->constrained()->restrictOnDelete()`, `W=-1` is `cascadeOnDelete()`. This also gives the `exists` rule (`The selected user id is invalid.`). Deleting a parent that a restrict key points to fails like SQLite: `500 SQLSTATE[23000]: Integrity constraint violation: 19 FOREIGN KEY constraint failed (…delete from "users" where "id" = 9)`. In the example, sessions cascade; `UserController@destroy` deletes the tasks explicitly (`$user->tasks()->delete()`) after checking that nothing else (such as the admin role) restricts the delete.
+- Foreign keys: the second dimension of an integer field is the parent table. `W=1` is `foreignId()->constrained()->restrictOnDelete()`, `W=-1` is `cascadeOnDelete()`. This also gives the `exists` rule (`The selected user id is invalid.`). Deleting a parent that a restrict key points to fails like SQLite: `500 SQLSTATE[23000]: Integrity constraint violation: 19 FOREIGN KEY constraint failed (…delete from "users" where "id" = 9)`. Cascades go any number of levels deep (a child's own cascade children go too), and a restrict key anywhere in that tree blocks the whole delete, so nothing is deleted halfway. In the example, sessions cascade; `UserController@destroy` deletes the tasks with the user (`$user->tasks()->delete()`), unless something else, such as the admin role, restricts it.
 - `created_at` / `updated_at` (field type 5): the operator supplies the time (`date +%s`) and SAKO computes the ISO date `2026-12-06T18:01:01.000000Z` itself (days → civil date).
 - Query builder `DBQ`/`DBW`/`DBO`/`DBG`, eager loading (`with('admin')` with one drum scan per page) and `withCount('tasks')` with `?sort=-tasks_count`.
 - Query string like `spatie/laravel-query-builder` plus `->paginate()`: `GET /api/users?filter[name]=ł&sort=-created_at&page=2&per_page=10` returns `{"data":[…],"links":{…},"meta":{"current_page":2,…,"total":40}}`. Text filters are case-insensitive "contains", Polish letters included; several filters combine with AND.
 - Relations: `hasMany`, `hasOne`, `belongsTo` and eager loading into JSON (`GET /api/user` returns the user with `"tasks":[...]`).
-- One row pool on the drum (896 × 64 words) shared by all tables. Long objects take continuation rows when they do not fit: `description` holds 400 characters. A deleted object frees its rows, and ids keep growing (autoincrement).
+- One row pool on the drum (896 × 64 words) shared by all tables. Long objects take continuation rows when they do not fit: `description` holds 400 characters. A deleted object frees its rows, and ids keep growing (autoincrement). Freed rows are zeroed, so a deleted user's email and password hash do not stay in the drum file, and an object whose text got shorter gives its spare continuation rows back. Queries and `hasMany` return every matching object (up to the whole pool); a page holds up to 100.
 - Two text types. `TEKST` (type 3) is UTF-24: one Unicode code point per 24-bit word (21 bits cover all of Unicode, emoji included), so a field of N characters takes exactly 1 + N words and never fails on exotic characters. `BAJTY` (type 6, bytes) holds characters 0–255 packed three per word, for emails, codes and tokens (`users.email`); anything else is a 422 with the message of Laravel's `ascii` rule (`… must only contain single-byte alphanumeric characters and symbols.`). With the email in bytes a user fits in one drum row. The byte packing and UTF-8 ↔ UTF-24 helpers live in `framework/text.sako` (the log uses them too).
 - JSON strings take full Unicode: 4-byte UTF-8 and `\uXXXX` escapes, surrogate pairs (`\ud83d\ude80` → 🚀) included; a lone surrogate becomes U+FFFD, as in a browser's `TextDecoder`.
 - Framework migrations: `users` and `sessions` (tables 1 and 2), before the application's migrations.
@@ -156,7 +156,7 @@ CALKOWITE : TSK(), LGN(), LGO(), CUR(), PWD(), PUB(), ATH(), SLF(), TOW()
 ( )=DBQ(M())              K) Task::query()
 ( )=DBW(3, 3, 24.)        K) ->where('hours', '<=', 24)   OP: 1 = 2 < 3 <= 4 > 5 >= 6 <>
 ( )=DBO(2, 1)             K) ->orderBy('done')            1 ascending, 2 descending
-(*L, N) = DBG(0, 127)     K) ->offset(0)->limit(127)->get(): drum addresses of the objects
+(*L, N) = DBG(0, 896)     K) ->get(): drum addresses of the objects (at most the whole pool)
 ```
 
 A model cannot be stored as numbers, so `DBQ` writes the table number and the field layout to the drum. The next steps only need numbers. Text is compared by its first 3 characters, and sorting is stable.
@@ -223,6 +223,8 @@ An object, logically: `[table, mask, field 0 (id), field 1, …]`; CALKOWITE tak
 
 A pool row: word 0 is `T` (head of an object of table T), `-T` (continuation) or 0 (free); word 63 is the address of the next row. The head carries logical words 0–62, each continuation the next 62. `LAD(A, OFF)` turns a logical offset into an address along the chain. `LAW` does the same for writing and appends the first free row when the chain ends. `ORD`/`OWR` read and write longer fields. Numbers and passwords never cross a row boundary (`FOF` aligns them), text does. Rows are added only for what is written: a short task takes 1 row, a 100-character description 3 rows, a full 400-character one 8.
 
+Why 64 words and not 32 or 16: a user (47 words) and a task (44 + its description) fill a 64-word row anyway, and with smaller rows they take the same space or more, because every row spends 2 words on its table mark and the link. Only small objects would shrink (a session is 11 words, an admin role 4), which on the example data saves 8% with 32-word rows and 20% with 16-word ones. In exchange every `find`, which scans the whole pool, would go through 2× or 4× more rows, and the per-row eager loading tables would not fit below 8192.
+
 ```
 rows (no, type, next): (0, 1, -)                    Ada: the whole user in one row (email in bytes)
                        (3, 3, -)                    a task without a description
@@ -246,11 +248,14 @@ sako-dev.ini      the dev/test machine (its own drum and tape), embedded in ./ap
 sakosan           artisan: the operator (make build, command bytes on the input, files, make test)
 ```
 
+## The language
+
+SAKO tells subroutines apart by their first 3 characters and variables by their first 4. That is the language, not something to fix later, hence `TSK`, `IDX`, `TUP`.
+
 ## Limitations (for now)
 
-- Subroutine names have 3 significant characters, variables 4. Hence `TSK`, `IDX`, `TUP`.
-- The whole database is 896 rows. `find` and queries scan the whole pool, and a query returns at most 127 objects. An object has at most 512 logical words (that is what the request object holds), a request body 4096 bytes. Shortened text does not return its now unused continuation rows until the object is deleted.
-- Queries: up to 8 conditions, up to 4 text filters of 39 characters, models up to 40 fields (a model description holds a 12-character name). Cascades go one level deep.
+- The whole database is 896 rows. `find` and queries scan the whole pool (there are no indexes). An object has at most 512 logical words (that is what the request object holds), a request body 4096 bytes.
+- Queries: up to 8 conditions, up to 4 text filters of 39 characters, models up to 40 fields (a model description holds a 12-character name). Foreign keys: up to 3 per table, in tables 1–20.
 - `make:migration` refers to a model named by the first 3 letters (`create_posts_table` → `POS`), because the model describes the table. A migration without its model does not build.
 - The log keeps 10 reels × 1000 entries; the end of the set is found by reading reel 0 through, because `POSUN` past the end of the tape is an error.
 - Floats in JSON have 4 decimal places; the parser has no exponent.

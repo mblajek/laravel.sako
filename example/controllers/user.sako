@@ -9,7 +9,7 @@ BUSR = 5
 MAUI = 1
 MTUI = 4
 CALKOWITE : M(), A, R, U, BA, USR(), TSK(), ADM(), B, N, L
-BLOK (127) : L
+BLOK (895) : L
 CZYTAJ Z BEBNA OD BUSR : U
 (BA) = FND(USR(), U)
 (B) = HON(ADM(), MAUI, U)

@@ -214,3 +214,70 @@ CZYTAJ Z BEBNA OD 313 : ECH, EID, ERR
 (N) = RTX(A, OFF, TTXT, *R, 499)
 ( )=ASM(300, N)
 WROC
+PODPROGRAM : ( )=TTR(X)
+CALKOWITE : MTDS, TTXT
+MTDS = 7
+TTXT = 3
+CALKOWITE : X, TSK(), A, ID, T, MSK, F, V, TB, N, OFF, I, NX, W, Q
+BLOK (499) : V
+BLOK (511) : TB
+GDY X = 0 : 90, INACZEJ 1
+90) TEKST
+a shorter text gives its continuation rows back, freed rows are wiped
+WROC
+1) F = 2
+( )=SCH(TSK(), F)
+T = TSK(1)
+MSK = 1
+(A, ID) = NEW(TSK())
+PISZ NA BEBEN OD A : T, MSK, ID
+K) OPIS 300 ZNAKOW: 301 SLOW OD PRZESUNIECIA 44, PIEC KONTYNUACJI
+TB(0) = 300
+*) TB(I+1) = 97 + MOD(I, 26)
+POWTORZ : I=0(1)299
+(OFF) = FOF(TSK(), MTDS)
+( )=OWR(A, OFF, *TB, 301)
+CZYTAJ Z BEBNA OD A+63 : NX
+Q = 0
+GDY NX > 0 : 2, INACZEJ 3
+2) Q = 1
+3) ( )=ATR(Q)
+K) ZMIANA NA 5 ZNAKOW (JAK COPY_FIELDS), POTEM TRIM_ROWS
+N = 5
+PISZ NA BEBEN OD A+OFF : N
+( )=TRM(TSK(), A)
+CZYTAJ Z BEBNA OD A+63 : Q
+( )=ASM(0, Q)
+CZYTAJ Z BEBNA OD NX : W
+( )=ASM(0, W)
+CZYTAJ Z BEBNA OD NX+10 : W
+( )=ASM(0, W)
+(N) = RTX(A, OFF, TTXT, *V, 499)
+( )=ASM(5, N)
+( )=ASM(101, V(4))
+WROC
+PODPROGRAM : ( )=TMT(X)
+CALKOWITE : MTUI
+MTUI = 4
+CALKOWITE : X, USR(), TSK(), A, ID, U, T, MSK, F, OFF, I, L, N
+BLOK (895) : L
+GDY X = 0 : 90, INACZEJ 1
+90) TEKST
+hasMany returns every row, not just the first 127
+WROC
+1) F = 2
+( )=SCH(USR(), F)
+( )=SCH(TSK(), F)
+T = 1
+MSK = 1
+(A, U) = NEW(USR())
+PISZ NA BEBEN OD A : T, MSK, U
+T = TSK(1)
+(OFF) = FOF(TSK(), MTUI)
+*) (A, ID) = NEW(TSK())
+PISZ NA BEBEN OD A : T, MSK, ID
+PISZ NA BEBEN OD A+OFF : U
+POWTORZ : I=1(1)150
+(*L, N) = HMN(TSK(), MTUI, U)
+( )=ASM(150, N)
+WROC
