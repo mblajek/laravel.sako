@@ -91,3 +91,59 @@ X = 0
 (R) = RST(T, U, X)
 ( )=ASM(0, R)
 WROC
+PODPROGRAM : ( )=TCC(X)
+CALKOWITE : TBYT, MTDS, TTXT
+TBYT = 6
+MTDS = 7
+TTXT = 3
+CALKOWITE : X, USR(), TSK(), A, ID, T, MSK, F, V, W, R, NW, N, OFF, I, ERR, EID, ECH, K, OK, S
+BLOK (499) : V, R
+BLOK (511) : W
+TABLICA (4) : S
+A=97 B=98 C=99 D=100 E=101
+*
+GDY X = 0 : 90, INACZEJ 1
+90) TEKST
+column change rewrites rows, and refuses before writing when a value does not fit
+WROC
+1) F = 2
+( )=SCH(TSK(), F)
+( )=SCH(USR(), F)
+K) ZADANIE ZE STARYM OPISEM W BAJTACH ("ABCDE")
+T = TSK(1)
+MSK = 1
+(A, ID) = NEW(TSK())
+PISZ NA BEBEN OD A : T, MSK, ID
+*) V(I) = S(I)
+POWTORZ : I=0(1)4
+(NW) = TBD(*V, 5, TBYT, *W)
+(OFF) = CFO(TSK(), MTDS, MTDS, TBYT)
+N = 5
+PISZ NA BEBEN OD A+OFF : N
+STRUKTURA (1) : W
+PISZ NA BEBEN OD A+OFF+1 : *W
+STRUKTURA (511) : W
+( )=CHC(TSK(), MTDS, TBYT, TTXT)
+CZYTAJ Z BEBNA OD 313 : ECH, EID, ERR
+( )=ASM(0, ERR)
+(OFF) = FOF(TSK(), MTDS)
+(N) = RTX(A, OFF, TTXT, *R, 499)
+( )=ASM(5, N)
+( )=ASM(101, R(4))
+K) E-MAIL W STARYM TEKSCIE Z "L" (322): ZMIANA NA BAJTY SIE NIE UDAJE I NIC NIE RUSZA
+T = 1
+(A, ID) = NEW(USR())
+PISZ NA BEBEN OD A : T, MSK, ID
+(OFF) = CFO(USR(), 2, 2, TTXT)
+N = 2
+K = 97
+I = 322
+PISZ NA BEBEN OD A+OFF : N, K, I
+( )=CHC(USR(), 2, TTXT, TBYT)
+CZYTAJ Z BEBNA OD 313 : ECH, EID, ERR
+( )=ASM(1, ERR)
+( )=ASM(322, ECH)
+( )=ASM(ID, EID)
+CZYTAJ Z BEBNA OD A+OFF : N, K, I
+( )=ASM(322, I)
+WROC
