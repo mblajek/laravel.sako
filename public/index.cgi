@@ -6,12 +6,12 @@
 # Output: headers unchanged, "[ NN" tokens in the body turned into UTF-8 characters.
 cd "$(dirname "$0")/.." || exit 1
 export LC_ALL=C
-mkdir -p var/tmp var/log
-t=var/tmp/req.$$
+mkdir -p storage/framework/tmp storage/logs
+t=storage/framework/tmp/req.$$
 # The operator's dice: two 22-bit numbers (salt, token secret) and the wall clock (date +%s).
 set -- $(od -An -N8 -tu4 /dev/urandom) "$(date +%s)"
 # The drum takes 4096 words per request, so one byte more is enough for SAKO's 413;
-# the rest of a bigger body is never read, buffered or written to var/tmp.
+# the rest of a bigger body is never read, buffered or written to storage/framework/tmp.
 len=${CONTENT_LENGTH:-0}
 if [ "$len" -gt 4097 ]; then len=4097; fi
 
@@ -35,6 +35,6 @@ else
     awk 'BEGIN { printf "{\"message\":\"Server Error\",\"post_mortem\":\"" }
         { gsub(/\\/, "\\\\"); gsub(/"/, "\\\""); printf "%s\\n", $0 }
         END { print "\"}" }' "$t.err"
-    cat "$t.err" >> var/log/sako.log
+    cat "$t.err" >> storage/logs/sako.log
 fi
 rm -f "$t.in" "$t.out" "$t.err"

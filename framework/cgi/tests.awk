@@ -1,4 +1,4 @@
-# Laravel SAKO: make test. Turns */tests/*.sako into a fragment of the main program
+# Laravel SAKO: make test. Turns framework/tests/*.sako and tests/Feature/*.sako into a fragment of the main program
 # (label 900, after 4-end): for each file all tests run silently first (TRN), then
 # PASS/FAIL with the file name (TFL) and one line per test (TRP), like Pest.
 # A test is every "PODPROGRAM : ( )=NAME(X)" subroutine in a test file.

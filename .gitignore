@@ -1,10 +1,8 @@
 /application
 /application-dev
-/app
-/var
 /database/beben.bin
 /database/beben-dev.bin
 /database/*.lock
 /database/backups
-/public/resources
+/public/build
 /local

@@ -1,9 +1,9 @@
 # Laravel SAKO: everything dynamic goes to the ZAM-41 operator (index.cgi),
-# the rest are plain files from public/ (resources/ is copied from app/ or example/).
+# the rest are plain files from public/ (build/ is resources/ copied by make build, like Vite's output).
 DirectoryIndex index.cgi
 RewriteEngine On
 RewriteRule ^$ index.cgi [L]
 RewriteRule ^up$ index.cgi [L]
 RewriteRule ^api(/|$) index.cgi [L]
-# The example application (an SPA in resources/index.html), with its own URLs under /app
-RewriteRule ^app(/.*)?$ resources/index.html [L]
+# The example application (an SPA from resources/views/index.html), with its own URLs under /app
+RewriteRule ^app(/.*)?$ build/index.html [L]

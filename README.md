@@ -57,12 +57,12 @@ curl -X POST localhost:7683/api/tasks -d '{"title":"Laravel port – ZAM-41","ho
 - `./sakosan migrate` like Laravel: `INFO  Preparing database.` / `Creating migration table` on the first run, then `INFO  Nothing to migrate.` or only the pending migrations with `DONE`, in a new batch (the last batch in the table + 1, so a failed run does not use up a number); `migrate:status` with `Ran at / Batch / Status` (`2026-12-07 00:41:36 [1] Ran`, `Pending`), or `Migration table not found.` without creating anything; `migrate:fresh` drops every table and runs everything again.
 - Before `migrate` runs anything (and before `migrate:fresh`) `sakosan` keeps a copy of the drum: `INFO  Drum backed up to [database/backups/beben-2026-12-07-153000.bin].`, the last 10 copies. The copy is taken before every command, and SAKO says whether to keep it (`#OPERATOR BACKUP`). To restore: `cp database/backups/beben-….bin database/beben.bin`.
 - The log is on magnetic tape H: every request is one 27-word tape block (the path packed three bytes per word), rotated like the `daily` channel over a set of 10 reels with 1000 entries each (about 86 KB of a reel's ten million characters). Reel 0 is the current log, and the program starts on it, so a request changes no reels; when it is full, its 1000 entries are copied to the next archive reel (1–9 in a ring, the last one on drum 98) and reel 0 starts again. `./sakosan pail [N]` prints the last N entries (20 by default) across reels in `laravel.log` format (`[2026-12-06 20:43:52] local.WARNING: GET /api/nope 404 {"user_id":8}`). No live follow: a running program holds the lock on the tape and the drum.
-- `./sakosan make:model Post` and `make:migration create_posts_table`: SAKO writes SAKO code (a model with `id`, `name`, `created_at`, `updated_at` and a migration with the date in its name), and `sakosan` saves the files. Names that are not a valid class name or table name are rejected, and so are models whose 3-letter subroutine is already taken (`Order` → `ORD`, the framework's `READ_WORDS`); `make build` collects the taken names. The table number is the first free one in 1–19 (20 is `migrations`).
-- Application commands (`routes/console.php`): `./sakosan app:report [id]`, `./sakosan app:admin <id> [--revoke]`. Also `./sakosan inspire`.
-- Tests in SAKO: `make test` (or `./sakosan test`) appends `framework/tests` and `<app>/tests` to `./application-dev`, which embeds `sako-dev.ini` (its own drum `database/beben-dev.bin` and tape `var/log/laravel-dev.tape`, like `.env.testing`), and prints the result like Pest (`PASS`, `✓`, `Failed asserting that 3 is identical to 4.`, `Tests: 13 passed (42 assertions)`).
+- `./sakosan make:model Post` (`app/Models/Post.sako` and its migration) and `make:migration create_posts_table` (`database/migrations/`): SAKO writes SAKO code (a model with `id`, `name`, `created_at`, `updated_at` and a migration with the date in its name), and `sakosan` saves the files. Names that are not a valid class name or table name are rejected, and so are models whose 3-letter subroutine is already taken (`Order` → `ORD`, the framework's `READ_WORDS`); `make build` collects the taken names. The table number is the first free one in 1–19 (20 is `migrations`).
+- Application commands (`routes/console.sako`, like `routes/console.php`): `./sakosan app:report [id]`, `./sakosan app:admin <id> [--revoke]`. Also `./sakosan inspire`.
+- Tests in SAKO: `make test` (or `./sakosan test`) appends `framework/tests` and `tests/Feature` to `./application-dev`, which embeds `sako-dev.ini` (its own drum `database/beben-dev.bin` and tape `storage/logs/laravel-dev.tape`, like `.env.testing`), and prints the result like Pest (`PASS`, `✓`, `Failed asserting that 3 is identical to 4.`, `Tests: 13 passed (42 assertions)`).
 
 **Front end**
-- No dependencies (`example/resources/`, served at `/app`, in English): every screen has its own URL (`/app?done=0`, `/app/users?sort=-tasks_count&page=2`, `/app/users/5`), back and forward work, and the logo leads to the welcome page at `/`. Sign-in and registration, my tasks with stats, filters, editing and descriptions, password change, maintenance screen. An admin gets the user list (sortable columns, also by task count, filters in the header, pages) and a user page laid out like Jetstream's profile: profile, admin role, a new password without the old one (admins only) and account deletion. Forms have no browser validation: 422 errors come from SAKO and show next to the fields.
+- No dependencies (`resources/`, copied to `public/build` and served at `/app`, in English): every screen has its own URL (`/app?done=0`, `/app/users?sort=-tasks_count&page=2`, `/app/users/5`), back and forward work, and the logo leads to the welcome page at `/`. Sign-in and registration, my tasks with stats, filters, editing and descriptions, password change, maintenance screen. An admin gets the user list (sortable columns, also by task count, filters in the header, pages) and a user page laid out like Jetstream's profile: profile, admin role, a new password without the old one (admins only) and account deletion. Forms have no browser validation: 422 errors come from SAKO and show next to the fields.
 
 ## Hash::make in SAKO
 
@@ -93,19 +93,19 @@ browser ─► Apache ─► public/.htaccess (/, /up, /api/*) ─► public/ind
 
 **The operator** (`public/index.cgi`, for now sh + od + awk) turns `METHOD URI\nAUTHORIZATION\nBODY` into numbers for `CZYTAJ : *B`, and the `[ 322` tokens of the response into UTF-8 characters. It adds two random numbers, the time (`date +%s`) and a hash of the client's IP address for the rate limiter. One day `mod_sed` in Apache will do this.
 
-**Building** (`make build`): the SAKO main program must be contiguous, so the kernel is glued together from pieces, and the application's migrations, routes and commands are fragments of the main program. It only does work when a source changed (`sakosan` runs it before every command), and the new file replaces the old one by a rename, so a running request keeps the old one. The result is `./application`, a standalone file from `sako -z` with `sako.ini` embedded (drum `database/beben.bin`, tape H `var/log/laravel.N.tape`). `make test` glues the same plus the tests into `./application-dev`.
+**Building** (`make build`): the SAKO main program must be contiguous, so the kernel is glued together from pieces, and the application's migrations, routes and commands are fragments of the main program. It only does work when a source changed (`sakosan` runs it before every command), and the new file replaces the old one by a rename, so a running request keeps the old one. The result is `./application`, a standalone file from `sako -z` with `sako.ini` embedded (drum `database/beben.bin`, tape H `storage/logs/laravel.N.tape`). `make test` glues the same plus the tests into `./application-dev`.
 
 ```
 framework/kernel/1-head.sako   declarations, the operator's command from line 1 (HTTP, CMD, TEST), migrate
-<app>/database/migrations/*    ( )=SCH(TSK(), FRSH)   (wrapped by the MIG migrator at build time)
+database/migrations/*          ( )=SCH(TSK(), FRSH)   (wrapped by the MIG migrator at build time)
 framework/kernel/2-http.sako   request parsing, writing it to the drum
-<app>/api.sako                 ( )=APP(GET, TSK(), IDX()) ...
+routes/api.sako                ( )=APP(GET, TSK(), IDX()) ...
 framework/kernel/3-tail.sako   404 / 405, console: framework commands without a namespace
-<app>/console.sako             ( )=CMD(ADC(), ADH()) ...  (app: namespace)
+routes/console.sako            ( )=CMD(ADC(), ADH()) ...  (app: namespace)
 framework/kernel/4-end.sako    make:*, migrate:*, route:list, choosing the command, kernel actions, log, STOP
 framework/kernel/5-no-tests    (make test: the generated test run)
 framework/*.sako               framework subroutines
-<app>/models, <app>/controllers
+app/Models, app/Http/Controllers, app/Policies, app/Console/Commands
 KONIEC
 ```
 
@@ -132,7 +132,7 @@ HOURS: TYP=2 DL=0  W=0 REQ=0 MINF=1 MIN=0 MAXF=1 MAX=24 FILL=1
        NAZWA=5 H=104 O=111 U=117 R=114 S=115 0 0 0 0 0 0 0
 ```
 
-**Routes** (`api.sako`): one line per endpoint, `( )=APP(METHOD, MODEL(), CONTROLLER(), GATE())`. The first match wins. `( )=` calls an operational formula with an empty result list, i.e. a procedure without a value (`(A,B)=F(X)` returns two). The order is Laravel's: route, guest without access (401), `throttle` on `APT` routes (429), route model binding (404), gate (401/403), validation (400/422), controller.
+**Routes** (`routes/api.sako`): one line per endpoint, `( )=APP(METHOD, MODEL(), CONTROLLER(), GATE())`. The first match wins. `( )=` calls an operational formula with an empty result list, i.e. a procedure without a value (`(A,B)=F(X)` returns two). The order is Laravel's: route, guest without access (401), `throttle` on `APT` routes (429), route model binding (404), gate (401/403), validation (400/422), controller.
 
 ```
 CALKOWITE : TSK(), LGN(), LGO(), CUR(), PWD(), PUB(), ATH(), SLF(), TOW()
@@ -170,7 +170,7 @@ A model cannot be stored as numbers, so `DBQ` writes the table number and the fi
 ( )=JHM(USR(), BA, TSK(), 4)       K) {"id":1,...,"tasks":[...]}  (load('tasks'))
 ```
 
-**Application commands** (`example/console.sako`, the counterpart of `routes/console.php`): `( )=CMD(SIGNATURE(), HANDLER())`. The signature is a model without a table whose name is the command's name (`app:report`); `ARG(K)` returns the K-th argument as a number. `( )=H(1)` prints the description, `( )=H(0)` runs the command.
+**Application commands** (`routes/console.sako`, the counterpart of `routes/console.php`): `( )=CMD(SIGNATURE(), HANDLER())`. The signature is a model without a table whose name is the command's name (`app:report`); `ARG(K)` returns the K-th argument as a number. `( )=H(1)` prints the description, `( )=H(0)` runs the command.
 
 ```
 $ ./sakosan app:report
@@ -233,20 +233,51 @@ rows (no, type, next): (0, 1, -)                    Ada: the whole user in one r
 
 ## Directories
 
+The layout of a Laravel project (laravel/laravel); `framework/` plays the part of `vendor/laravel/framework`.
+
 ```
-framework/        the framework (kernel, routing, schema, query, json, http, controllers, views, log,
-                  make, testing, cgi), models/ (users, sessions, command signatures),
-                  database/migrations/ and tests/
-example/          the example application: api.sako, console.sako, models, controllers, gates, commands,
-                  database/migrations, tests, resources
-app/              your application (a separate repository, in .gitignore); without it example/ is built
-public/           DocumentRoot: .htaccess, index.cgi, resources/ (copied from the app, SPA at /app)
-database/         beben.bin, beben-dev.bin
-docker/           Dockerfile (sako.rs from GitHub + httpd:2.4), apache.conf, entrypoint
-sako.ini          the machine configuration, embedded in ./application
-sako-dev.ini      the dev/test machine (its own drum and tape), embedded in ./application-dev
-sakosan           artisan: the operator (make build, command bytes on the input, files, make test)
+app/
+  Console/Commands/   application commands: AdminCommand (app:admin), ReportCommand (app:report)
+  Http/Controllers/   TaskController, UserController, CurrentUserController
+  Models/             Task, Admin (User and Session come with the framework, framework/models)
+  Policies/           TaskPolicy, UserPolicy (the gates)
+bootstrap/cache/      the glued build (build.sako, kernel.sako), in .gitignore
+database/
+  migrations/         0001_01_01_000000_create_users_table, create_tasks_table, …
+  beben.bin           the drum, like database.sqlite (beben-dev.bin for tests, backups/ from sakosan)
+framework/            the framework: kernel, routing, schema, query, json, http, controllers, views,
+                      log, make, testing, cgi; models/ (users, sessions, command signatures), tests/
+public/               DocumentRoot: .htaccess, index.cgi, build/ (resources/ copied by make build)
+resources/            views/index.html, js/app.js, css/app.css: the front end at /app
+routes/               api.sako (routes/api.php), console.sako (routes/console.php)
+storage/
+  logs/               the log on tape H (laravel.0.tape … laravel.9.tape), sako.log
+  framework/tmp/      the operator's temporary files
+tests/Feature/        TaskTest.sako (the framework's own tests are in framework/tests)
+docker/               Dockerfile (sako.rs from GitHub + httpd:2.4), apache.conf, entrypoint
+sako.ini              the machine configuration, like .env, embedded in ./application
+sako-dev.ini          the dev/test machine, like .env.testing, embedded in ./application-dev
+sakosan               artisan: the operator (make build, command bytes on the input, files, make test)
+Makefile              make up, make build, make test
 ```
+
+## Your own application
+
+Like `laravel new`: clone or fork this repository. The example application (tasks with admins) is the starting point, and framework updates come with `git pull upstream`.
+
+```bash
+git clone https://github.com/mblajek/laravel.sako my-app && cd my-app
+git remote rename origin upstream        # later: git pull upstream master
+make up                                  # Apache + sako in a container, http://localhost:7683
+./sakosan migrate
+./sakosan make:model Post                # app/Models/Post.sako + database/migrations/…_create_posts_table.sako
+./sakosan make:migration create_tags_table
+./sakosan migrate
+make build                               # sakosan does it too, before every command
+make test
+```
+
+Fields go into the model (`app/Models/Post.sako`), the endpoints into `routes/api.sako`: `( )=APP(GET, POS(), IDX(), PUB())`. To start without the example, delete `app/Models/Task.sako` and `Admin.sako`, the controllers, policies and commands in `app/`, the example's migrations (keep `0001_01_01_000000_create_users_table`), the routes in `routes/api.sako` and `routes/console.sako`, `tests/Feature/TaskTest.sako` and the files in `resources/`, then run `./sakosan migrate:fresh`. Without the example the build and the framework's tests still pass.
 
 ## The language
 

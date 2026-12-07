@@ -44,14 +44,14 @@ curl -X POST localhost:7683/api/tasks -d '{"title":"Port Laravela – ZAM-41","h
 - `./sakosan migrate` jak w Laravelu: przy pierwszym uruchomieniu `INFO  Preparing database.` / `Creating migration table`, potem `INFO  Nothing to migrate.` albo tylko oczekujące migracje z `DONE`, w nowym batchu (ostatni batch w tabeli + 1, więc nieudany migrate nie zjada numeru); `migrate:status` z `Ran at / Batch / Status` (`2026-12-07 00:41:36 [1] Ran`, `Pending`) albo `Migration table not found.`, niczego nie zakładając; `migrate:fresh` usuwa wszystkie tabele i wykonuje wszystko od nowa.
 - Zanim `migrate` cokolwiek wykona (i przed `migrate:fresh`), `sakosan` zachowuje kopię bębna: `INFO  Drum backed up to [database/backups/beben-2026-12-07-153000.bin].`, ostatnie 10 kopii. Kopia powstaje przed każdą komendą, a SAKO mówi, czy ją zostawić (`#OPERATOR BACKUP`). Przywrócenie: `cp database/backups/beben-….bin database/beben.bin`.
 - `sakosan` to sam operator: buduje `./application` i podaje mu `CMD`, liczby losowe, czas i bajty polecenia. Wszystkie komendy (frameworka i aplikacji) zgłaszają się w SAKO przez `( )=CMD(SYGNATURA(), OBSŁUGA())`: dopasowanie nazwy i skrótu jak w artisanie (`abo` → `about`, `mak:mod` → `make:model`, `mi:` → `Did you mean one of these?`), `list` z przestrzeniami nazw, opisy i `Command "x" is not defined.` liczy program SAKO w kilku przebiegach. Operator robi tylko to, czego SAKO nie umie: zapisuje pliki (`#FILE`) i uruchamia `make test` (`#OPERATOR TEST`). Jest też `./sakosan inspire`.
-- `./sakosan make:model Post` i `make:migration create_posts_table`: SAKO pisze kod SAKO (model z polami `id`, `name`, `created_at`, `updated_at` i migrację z datą w nazwie), a `sakosan` zapisuje pliki. Nazwy, które nie są poprawną nazwą klasy albo tabeli, są odrzucane, podobnie jak modele, których 3-literowy podprogram jest już zajęty (`Order` → `ORD`, czyli `READ_WORDS` frameworka); listę zajętych nazw składa `make build`. Numer tabeli to pierwszy wolny z 1–19 (20 to `migrations`).
-- Testy w SAKO: `make test` (albo `./sakosan test`) dokleja `framework/tests` i `<app>/tests` do `./application-dev` z wbudowanym `sako-dev.ini` (osobny bęben `database/beben-dev.bin` i taśma `var/log/laravel-dev.tape`, jak `.env.testing`) i wypisuje wynik jak Pest (`PASS`, `✓`, `Failed asserting that 3 is identical to 4.`, `Tests: 13 passed (42 assertions)`).
-- Front bez zależności (`example/resources/`, pod `/app`, po angielsku): każdy ekran ma swój adres (`/app?done=0`, `/app/users?sort=-tasks_count&page=2`, `/app/users/5`), działają wstecz i dalej, a logo prowadzi na stronę powitalną `/`. Logowanie i rejestracja, moje zadania ze statystykami, filtrami, edycją i opisem, zmiana hasła, ekran przerwy technicznej. Admin dostaje listę użytkowników (sortowanie po kolumnach, też po liczbie zadań, filtry w nagłówkach, strony) i stronę użytkownika w układzie profilu z Jetstreamu: profil, rola admina, nowe hasło bez starego (tylko admin) i usunięcie konta. Formularze nie mają walidacji przeglądarki: błędy 422 przychodzą z SAKO i pokazują się przy polach.
+- `./sakosan make:model Post` (`app/Models/Post.sako` z migracją) i `make:migration create_posts_table` (`database/migrations/`): SAKO pisze kod SAKO (model z polami `id`, `name`, `created_at`, `updated_at` i migrację z datą w nazwie), a `sakosan` zapisuje pliki. Nazwy, które nie są poprawną nazwą klasy albo tabeli, są odrzucane, podobnie jak modele, których 3-literowy podprogram jest już zajęty (`Order` → `ORD`, czyli `READ_WORDS` frameworka); listę zajętych nazw składa `make build`. Numer tabeli to pierwszy wolny z 1–19 (20 to `migrations`).
+- Testy w SAKO: `make test` (albo `./sakosan test`) dokleja `framework/tests` i `tests/Feature` do `./application-dev` z wbudowanym `sako-dev.ini` (osobny bęben `database/beben-dev.bin` i taśma `storage/logs/laravel-dev.tape`, jak `.env.testing`) i wypisuje wynik jak Pest (`PASS`, `✓`, `Failed asserting that 3 is identical to 4.`, `Tests: 13 passed (42 assertions)`).
+- Front bez zależności (`resources/`, kopiowane do `public/build` i podawane pod `/app`, po angielsku): każdy ekran ma swój adres (`/app?done=0`, `/app/users?sort=-tasks_count&page=2`, `/app/users/5`), działają wstecz i dalej, a logo prowadzi na stronę powitalną `/`. Logowanie i rejestracja, moje zadania ze statystykami, filtrami, edycją i opisem, zmiana hasła, ekran przerwy technicznej. Admin dostaje listę użytkowników (sortowanie po kolumnach, też po liczbie zadań, filtry w nagłówkach, strony) i stronę użytkownika w układzie profilu z Jetstreamu: profil, rola admina, nowe hasło bez starego (tylko admin) i usunięcie konta. Formularze nie mają walidacji przeglądarki: błędy 422 przychodzą z SAKO i pokazują się przy polach.
 - Relacje: `hasMany`, `hasOne`, `belongsTo` i eager loading do JSON (`GET /api/user` zwraca użytkownika z `"tasks":[...]`).
 - Wspólna pula wierszy na bębnie (896 × 64 słowa) dla wszystkich tabel. Długie obiekty dokładają wiersze-kontynuacje, kiedy się nie mieszczą: `description` ma 400 znaków. Usunięty obiekt zwalnia wiersze, a id dalej rośnie (autoincrement). Zwolnione wiersze są zerowane, więc e-mail i hash hasła usuniętego użytkownika nie zostają w pliku bębna; skrócony tekst też nie zostawia za sobą ogona starej wartości i oddaje zbędne kontynuacje. Zapytania i `hasMany` zwracają wszystkie pasujące obiekty (najwyżej całą pulę); strona ma do 100.
 - Dwa typy tekstu. `TEKST` (typ 3) to UTF-24: znak Unicode na 24-bitowe słowo (21 bitów mieści cały Unicode, z emoji), więc pole na N znaków zajmuje dokładnie 1 + N słów i nigdy nie zawodzi na nietypowych znakach. `BAJTY` (typ 6) trzyma znaki 0–255 po 3 w słowie: na e-maile, kody i tokeny (`users.email`); inny znak to 422 z komunikatem reguły `ascii` Laravela (`… must only contain single-byte alphanumeric characters and symbols.`). Z e-mailem w bajtach użytkownik mieści się w jednym wierszu bębna. Pakowanie bajtów i przepakowanie UTF-8 ↔ UTF-24 są w `framework/text.sako` (korzysta z nich też log).
 - Napisy w JSON przyjmują cały Unicode: 4-bajtowe UTF-8 i `\uXXXX`, z parami zastępczymi (`\ud83d\ude80` → 🚀); surogat bez pary staje się U+FFFD, jak w `TextDecoder` przeglądarki.
-- Komendy aplikacji (`routes/console.php`): `./sakosan app:report [id]`, `./sakosan app:admin <id> [--revoke]`.
+- Komendy aplikacji (`routes/console.sako`, jak `routes/console.php`): `./sakosan app:report [id]`, `./sakosan app:admin <id> [--revoke]`.
 - Pełny UTF-8 w napisach (do U+FFFF), mimo że KW6 zna tylko wielkie litery: SAKO dostaje bajty jako liczby i oddaje znaki jako liczby.
 - Brak tabeli: `500 SQLSTATE[HY000]: General error: 1 no such table: tasks`.
 
@@ -84,19 +84,19 @@ przeglądarka ─► Apache ─► public/.htaccess (/, /up, /api/*) ─► publ
 
 **Operator** (`public/index.cgi`, tymczasowo sh + od + awk) zamienia `METODA URI\nAUTHORIZATION\nTREŚĆ` na liczby dla `CZYTAJ : *B`, a w odpowiedzi tokeny `[ 322` na znaki UTF-8. Dokłada dwie liczby losowe, czas (`date +%s`) i skrót adresu IP dla rate limitera. Kiedyś zrobi to `mod_sed` w Apache.
 
-**Budowanie** (`make build`): program główny SAKO musi być ciągły, więc kernel jest sklejany z kawałków, a migracje, trasy i komendy aplikacji są fragmentami programu głównego. Pracuje tylko wtedy, gdy zmieniło się jakieś źródło (`sakosan` woła go przed każdą komendą), a nowy plik zastępuje stary przez zmianę nazwy, więc trwające żądanie zostaje przy starym. Wynik to `./application`, samodzielny plik z `sako -z` z wbudowanym `sako.ini` (bęben `database/beben.bin`, taśma H `var/log/laravel.N.tape`). `make test` skleja to samo z testami w `./application-dev`.
+**Budowanie** (`make build`): program główny SAKO musi być ciągły, więc kernel jest sklejany z kawałków, a migracje, trasy i komendy aplikacji są fragmentami programu głównego. Pracuje tylko wtedy, gdy zmieniło się jakieś źródło (`sakosan` woła go przed każdą komendą), a nowy plik zastępuje stary przez zmianę nazwy, więc trwające żądanie zostaje przy starym. Wynik to `./application`, samodzielny plik z `sako -z` z wbudowanym `sako.ini` (bęben `database/beben.bin`, taśma H `storage/logs/laravel.N.tape`). `make test` skleja to samo z testami w `./application-dev`.
 
 ```
 framework/kernel/1-head.sako   deklaracje, polecenie operatora z 1. wiersza (HTTP, CMD, TEST), migrate
-<app>/database/migrations/*    ( )=SCH(TSK(), FRSH)   (przy budowaniu owinięte migratorem MIG)
+database/migrations/*          ( )=SCH(TSK(), FRSH)   (przy budowaniu owinięte migratorem MIG)
 framework/kernel/2-http.sako   parsowanie żądania, zapis na bęben
-<app>/api.sako                 ( )=APP(GET, TSK(), IDX()) ...
+routes/api.sako                ( )=APP(GET, TSK(), IDX()) ...
 framework/kernel/3-tail.sako   404 / 405, konsola: komendy frameworka bez przestrzeni nazw
-<app>/console.sako             ( )=CMD(ADC(), ADH()) ...  (przestrzeń app:)
+routes/console.sako            ( )=CMD(ADC(), ADH()) ...  (przestrzeń app:)
 framework/kernel/4-end.sako    make:*, migrate:*, route:list, wybór komendy, akcje jądra, log, STOP
 framework/kernel/5-no-tests    (make test: wygenerowany przebieg testów)
 framework/*.sako               podprogramy frameworka
-<app>/models, <app>/controllers
+app/Models, app/Http/Controllers, app/Policies, app/Console/Commands
 KONIEC
 ```
 
@@ -123,7 +123,7 @@ HOURS: TYP=2 DL=0  W=0 REQ=0 MINF=1 MIN=0 MAXF=1 MAX=24 FILL=1
        NAZWA=5 H=104 O=111 U=117 R=114 S=115 0 0 0 0 0 0 0
 ```
 
-**Trasy** (`api.sako`): jedna linia na endpoint, `( )=APP(METODA, MODEL(), KONTROLER(), BRAMKA())`. Pierwsza pasująca wygrywa. `( )=` to wywołanie formuły operacyjnej z pustą listą wyników, czyli procedura bez wartości (`(A,B)=F(X)` zwraca dwie). Kolejność jak w Laravelu: trasa, gość bez dostępu (401), `throttle` na trasach `APT` (429), route model binding (404), bramka (401/403), walidacja (400/422), kontroler.
+**Trasy** (`routes/api.sako`): jedna linia na endpoint, `( )=APP(METODA, MODEL(), KONTROLER(), BRAMKA())`. Pierwsza pasująca wygrywa. `( )=` to wywołanie formuły operacyjnej z pustą listą wyników, czyli procedura bez wartości (`(A,B)=F(X)` zwraca dwie). Kolejność jak w Laravelu: trasa, gość bez dostępu (401), `throttle` na trasach `APT` (429), route model binding (404), bramka (401/403), walidacja (400/422), kontroler.
 
 ```
 CALKOWITE : TSK(), LGN(), LGO(), CUR(), PWD(), PUB(), ATH(), SLF(), TOW()
@@ -161,7 +161,7 @@ Modelu nie da się zapisać jako liczby, więc `DBQ` zapisuje na bębnie numer t
 ( )=JHM(USR(), BA, TSK(), 4)       K) {"id":1,...,"tasks":[...]}  (load('tasks'))
 ```
 
-**Komendy aplikacji** (`example/console.sako`, odpowiednik `routes/console.php`): `( )=CMD(SYGNATURA(), OBSŁUGA())`. Sygnatura to model bez tabeli, którego nazwa jest nazwą komendy (`app:report`), a `ARG(K)` daje K-ty argument jako liczbę. `( )=H(1)` wypisuje opis, `( )=H(0)` wykonuje komendę:
+**Komendy aplikacji** (`routes/console.sako`, odpowiednik `routes/console.php`): `( )=CMD(SYGNATURA(), OBSŁUGA())`. Sygnatura to model bez tabeli, którego nazwa jest nazwą komendy (`app:report`), a `ARG(K)` daje K-ty argument jako liczbę. `( )=H(1)` wypisuje opis, `( )=H(0)` wykonuje komendę:
 
 ```
 $ ./sakosan app:report
@@ -224,20 +224,51 @@ wiersze (nr, typ, następny): (0, 1, -)                    Ada: cały użytkowni
 
 ## Katalogi
 
+Układ projektu Laravela (laravel/laravel); `framework/` gra rolę `vendor/laravel/framework`.
+
 ```
-framework/        kod frameworka (kernel, routing, schema, query, json, http, kontrolery, widoki, log,
-                  make, testing, cgi), models/ (users, sessions, sygnatury komend),
-                  database/migrations/ i tests/
-example/          przykładowa aplikacja: api.sako, console.sako, models, controllers, gates, commands,
-                  database/migrations, tests, resources
-app/              Twoja aplikacja (osobne repozytorium, w .gitignore); bez niej buduje się example/
-public/           DocumentRoot: .htaccess, index.cgi, resources/ (kopia z aplikacji, SPA pod /app)
-database/         beben.bin, beben-dev.bin
-docker/           Dockerfile (sako.rs z GitHuba + httpd:2.4), apache.conf, entrypoint
-sako.ini          konfiguracja maszyny, wbudowywana w ./application
-sako-dev.ini      maszyna dev/testowa (osobny bęben i taśma), wbudowywana w ./application-dev
-sakosan           artisan: operator (make build, bajty polecenia na wejście, pliki, make test)
+app/
+  Console/Commands/   komendy aplikacji: AdminCommand (app:admin), ReportCommand (app:report)
+  Http/Controllers/   TaskController, UserController, CurrentUserController
+  Models/             Task, Admin (User i Session są we frameworku, framework/models)
+  Policies/           TaskPolicy, UserPolicy (bramki)
+bootstrap/cache/      sklejony build (build.sako, kernel.sako), w .gitignore
+database/
+  migrations/         0001_01_01_000000_create_users_table, create_tasks_table, …
+  beben.bin           bęben, odpowiednik database.sqlite (beben-dev.bin dla testów, backups/ z sakosan)
+framework/            framework: kernel, routing, schema, query, json, http, kontrolery, widoki,
+                      log, make, testing, cgi; models/ (users, sessions, sygnatury komend), tests/
+public/               DocumentRoot: .htaccess, index.cgi, build/ (resources/ skopiowane przez make build)
+resources/            views/index.html, js/app.js, css/app.css: front pod /app
+routes/               api.sako (routes/api.php), console.sako (routes/console.php)
+storage/
+  logs/               log na taśmie H (laravel.0.tape … laravel.9.tape), sako.log
+  framework/tmp/      pliki tymczasowe operatora
+tests/Feature/        TaskTest.sako (testy samego frameworka są w framework/tests)
+docker/               Dockerfile (sako.rs z GitHuba + httpd:2.4), apache.conf, entrypoint
+sako.ini              konfiguracja maszyny, jak .env, wbudowywana w ./application
+sako-dev.ini          maszyna dev/testowa, jak .env.testing, wbudowywana w ./application-dev
+sakosan               artisan: operator (make build, bajty polecenia na wejście, pliki, make test)
+Makefile              make up, make build, make test
 ```
+
+## Własna aplikacja
+
+Jak `laravel new`: sklonuj albo zforkuj to repozytorium. Przykładowa aplikacja (zadania z adminami) jest punktem wyjścia, a aktualizacje frameworka przychodzą przez `git pull upstream`.
+
+```bash
+git clone https://github.com/mblajek/laravel.sako moja-aplikacja && cd moja-aplikacja
+git remote rename origin upstream        # później: git pull upstream master
+make up                                  # Apache + sako w kontenerze, http://localhost:7683
+./sakosan migrate
+./sakosan make:model Post                # app/Models/Post.sako + database/migrations/…_create_posts_table.sako
+./sakosan make:migration create_tags_table
+./sakosan migrate
+make build                               # sakosan robi to też przed każdą komendą
+make test
+```
+
+Pola dopisujesz w modelu (`app/Models/Post.sako`), endpointy w `routes/api.sako`: `( )=APP(GET, POS(), IDX(), PUB())`. Żeby zacząć bez przykładu, usuń `app/Models/Task.sako` i `Admin.sako`, kontrolery, polityki i komendy w `app/`, migracje przykładu (zostaw `0001_01_01_000000_create_users_table`), trasy w `routes/api.sako` i `routes/console.sako`, `tests/Feature/TaskTest.sako` i pliki w `resources/`, potem `./sakosan migrate:fresh`. Bez przykładu build i testy frameworka dalej przechodzą.
 
 ## Język
 

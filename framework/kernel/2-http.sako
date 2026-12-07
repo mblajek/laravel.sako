@@ -187,5 +187,5 @@ HAND = 0
 PISZ NA BEBEN OD 11 : HAND
 PISZ NA BEBEN OD 14 : MODE
 LINIA
-K) ---------------- TRASY APLIKACJI (API.SAKO) ----------------
+K) ---------------- TRASY APLIKACJI (ROUTES/API.SAKO) ----------------
 400) HAND = 0

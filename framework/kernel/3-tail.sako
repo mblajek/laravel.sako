@@ -56,4 +56,4 @@ CALKOWITE : SUP()
 ( )=CMD(PSG(), TAI())
 ( )=CMD(STS(), TSC())
 ( )=CMD(SUP(), UPC())
-K) ---------------- KOMENDY APLIKACJI (CONSOLE.SAKO, PRZESTRZEN APP:) ----------------
+K) ---------------- KOMENDY APLIKACJI (ROUTES/CONSOLE.SAKO, PRZESTRZEN APP:) ----------------

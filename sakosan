@@ -6,7 +6,8 @@
 # Tape messages on the operator's console (ZMIEN SZPULE when the log rotates, soft XZ on an
 # empty reel, which the program checks through CHR anyway) are dropped.
 # A SAKO program cannot write files or run other programs, so it asks the operator:
-#   #FILE path ... #END   write a file in app/ or example/ (make:model, make:migration)
+#   #FILE path ... #END   write a file: app/Models/Name.sako (make:model),
+#                         database/migrations/…_table.sako (make:migration)
 #   #OPERATOR TEST        make test (the tests live in a separate ./application-dev)
 #   #OPERATOR BACKUP      keep the copy of the drum taken before this run (migrate that has
 #                         something to run, migrate:fresh) in database/backups, last 10 copies
@@ -24,12 +25,12 @@ make -s build >/dev/null || exit 1
 
 # The drum is copied before every command (a few hundred KB; sako replaces the file by an
 # atomic rename, so cp sees a whole drum) and the copy is kept only on #OPERATOR BACKUP.
-# The copy waits in var/tmp (ignored by git), in case this script is killed midway.
+# The copy waits in storage/framework/tmp (ignored by git), in case this script is killed midway.
 drum=$(sed -n 's/^beben *= *[^:;]*:\([^ ;]*\).*/\1/p' sako.ini)
 copy=
 if [ -n "$drum" ] && [ -s "$drum" ]; then
-    mkdir -p var/tmp
-    copy=$(mktemp var/tmp/drum.XXXXXX)
+    mkdir -p storage/framework/tmp
+    copy=$(mktemp storage/framework/tmp/drum.XXXXXX)
     cp -p "$drum" "$copy"
 fi
 trap '[ -z "$copy" ] || rm -f "$copy"' EXIT
@@ -57,18 +58,21 @@ if grep -qx '#OPERATOR TEST' <<<"$out"; then
     exec make -s test
 fi
 
-src=$([ -f app/api.sako ] && echo app || echo example)
 files=$(sed -n 's/^#FILE //p' <<<"$out")
 for f in $files; do
-    if [ -e "$src/$f" ]; then printf '\n   ERROR  File [%s] already exists.\n\n' "$src/$f" >&2; exit 1; fi
-    mkdir -p "$(dirname "$src/$f")"
+    # Only where make:model and make:migration write, and only plain names
+    if ! [[ $f =~ ^(app/Models|database/migrations)/[A-Za-z0-9_]+\.sako$ ]]; then
+        printf '\n   ERROR  Refusing to write [%s].\n\n' "$f" >&2; exit 1
+    fi
+    if [ -e "$f" ]; then printf '\n   ERROR  File [%s] already exists.\n\n' "$f" >&2; exit 1; fi
+    mkdir -p "$(dirname "$f")"
 done
-awk -v src="$src" '$0 == "#OPERATOR BACKUP" { next }
-    /^#FILE / { f = src "/" $2; next } /^#END$/ { f = ""; next } f != "" { print > f; next } { print }' <<<"$out"
+awk '$0 == "#OPERATOR BACKUP" { next }
+    /^#FILE / { f = $2; next } /^#END$/ { f = ""; next } f != "" { print > f; next } { print }' <<<"$out"
 if [ -n "$files" ]; then
     for f in $files; do
-        case $f in models/*) kind=Model ;; *) kind=Migration ;; esac
-        printf '   INFO  %s [%s] created successfully.\n' "$kind" "$src/$f"
+        case $f in app/Models/*) kind=Model ;; *) kind=Migration ;; esac
+        printf '   INFO  %s [%s] created successfully.\n' "$kind" "$f"
     done
     echo
 fi

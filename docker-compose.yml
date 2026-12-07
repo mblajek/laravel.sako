@@ -8,6 +8,6 @@ services:
     volumes:
       - .:/var/www/laravel
     environment:
-      # Apache runs CGI as the owner of the host's files (drum, var/).
+      # Apache runs CGI as the owner of the host's files (drum, storage/).
       APP_UID: ${APP_UID:-1000}
       APP_GID: ${APP_GID:-1000}
