@@ -1,10 +1,15 @@
-# Laravel SAKO: the build. A SAKO main program must be contiguous, so the kernel is glued together:
-#   1-head + database/migrations (by file name, wrapped by the migrator) + 2-http
-#   + routes/api.sako + 3-tail + routes/console.sako + 4-end + 5-no-tests -> bootstrap/cache/kernel.sako
-#   framework/*.sako, framework/models/*.sako                              -> bootstrap/cache/framework.sako
-#   app/Models, app/Http/Controllers, app/Policies, app/Console/Commands   -> bootstrap/cache/app.sako
-# make test: the same plus framework/tests and tests/Feature -> ./application-dev, with sako-dev.ini
-# embedded (its own drum database/beben-dev.bin and tape storage/logs/laravel-dev.tape).
+# Laravel SAKO: the build. The program is split into chapters (ROZDZIAL), because under the ZAM-41
+# compiler (sako -k) every chapter has to fit in memory with its code and blocks [G 211]:
+#   0  framework/kernel/0-entry.sako: the operator's command, the HTTP request onto the drum,
+#      route stubs (bootstrap/cache/route-stubs.sako) pick the route's chapter; 404, 405, /, /up
+#   1  framework/kernel/1-console.sako: sakosan commands (+ routes/console.sako, route:list)
+#   2  framework/kernel/2-migrate.sako: migrate (+ database/migrations wrapped by the migrator)
+#   10+ routes/api.sako, a chapter per "K) #CHAPTER" group (framework/kernel/3-http.sako template)
+#   60 framework/kernel/9-no-tests.sako; in ./application-dev the tests, a chapter per file
+# A chapter has its own subroutines [G 212]: chapters.awk gives each one exactly what it reaches
+# from framework/, app/ and the generated pieces. Everything is glued into bootstrap/cache/build.sako.
+# make test: the tests from framework/tests and tests/Feature -> ./application-dev, with sako-dev.ini
+# embedded (its own drum database/beben-dev.bin and tapes storage/logs/laravel-dev*.tape).
 # sakosan runs make build before every command, so build only does work when a source changed,
 # and the new ./application replaces the old one by a rename (a running index.cgi keeps the old).
 
@@ -12,8 +17,7 @@ SAKO ?= sako
 B    := bootstrap/cache
 # Migrations ordered by file name (date first), as in Laravel.
 MIGRATIONS := $(sort $(wildcard database/migrations/*.sako))
-KERNEL := framework/kernel/1-head.sako $(B)/migrations.sako framework/kernel/2-http.sako routes/api.sako \
-          framework/kernel/3-tail.sako $(wildcard routes/console.sako) framework/kernel/4-end.sako
+LIBS   := $(B)/framework.sako $(B)/app.sako $(B)/migration-names.sako $(B)/taken-names.sako
 APP    := $(wildcard app/Models/*.sako app/Http/Controllers/*.sako app/Policies/*.sako app/Console/Commands/*.sako)
 TESTS  := $(wildcard framework/tests/*.sako tests/Feature/*.sako tests/Unit/*.sako)
 # What ./application is built from: the framework's and the app's SAKO and awk files (not tests),
@@ -39,12 +43,17 @@ build: application public/build
 application: $(SOURCES)
 	@mkdir -p $(B) storage/logs storage/framework/tmp
 	awk -v subs=$(B)/migration-names.sako -f framework/cgi/migrations.awk $(MIGRATIONS) > $(B)/migrations.sako
-	cat $(KERNEL) framework/kernel/5-no-tests.sako > $(B)/kernel.sako
 	cat framework/*.sako framework/models/*.sako > $(B)/framework.sako
 	cat $(APP) > $(B)/app.sako
 	awk -f framework/cgi/names.awk $(B)/framework.sako $(B)/app.sako $(B)/migration-names.sako > $(B)/taken-names.sako
-	cat $(B)/kernel.sako $(B)/framework.sako $(B)/app.sako $(B)/migration-names.sako $(B)/taken-names.sako > $(B)/build.sako
-	echo KONIEC >> $(B)/build.sako
+	awk -v stubs=$(B)/route-stubs.sako -v tpl=framework/kernel/3-http.sako -f framework/cgi/routes.awk \
+	    routes/api.sako > $(B)/http-chapters.sako
+	{ echo ROZDZIAL 0; awk -f framework/cgi/include.awk framework/kernel/0-entry.sako; \
+	  echo ROZDZIAL 1; awk -f framework/cgi/include.awk framework/kernel/1-console.sako; \
+	  echo ROZDZIAL 2; awk -f framework/cgi/include.awk framework/kernel/2-migrate.sako; \
+	  cat $(B)/http-chapters.sako; } > $(B)/chapters.sako
+	{ cat $(B)/chapters.sako; echo ROZDZIAL 60; cat framework/kernel/9-no-tests.sako; } > $(B)/mains.sako
+	awk -v mains=$(B)/mains.sako -f framework/cgi/chapters.awk $(LIBS) > $(B)/build.sako
 	$(SAKO) -m sako.ini -z $(B)/application.new $(B)/build.sako
 	mv -f $(B)/application.new application
 
@@ -61,8 +70,8 @@ public/build: $(ASSETS) $(wildcard resources/views resources/js resources/css)
 
 test: build
 	@awk -f framework/cgi/tests.awk $(TESTS) > $(B)/tests.sako
-	@cat $(KERNEL) $(B)/tests.sako $(B)/framework.sako $(B)/app.sako $(B)/migration-names.sako $(B)/taken-names.sako $(TESTS) > $(B)/build-dev.sako
-	@echo KONIEC >> $(B)/build-dev.sako
+	@cat $(B)/chapters.sako $(B)/tests.sako > $(B)/mains-dev.sako
+	@awk -v mains=$(B)/mains-dev.sako -f framework/cgi/chapters.awk $(LIBS) $(TESTS) > $(B)/build-dev.sako
 	@$(SAKO) -m sako-dev.ini -z application-dev $(B)/build-dev.sako
 	@echo TEST | ./application-dev | awk -v raw=1 -f framework/cgi/decode.awk | tee $(B)/test.out
 	@! grep -q ' failed' $(B)/test.out
