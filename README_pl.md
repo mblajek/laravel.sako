@@ -38,7 +38,7 @@ curl -X POST localhost:7683/api/tasks -d '{"title":"Port Laravela – ZAM-41","h
 - Po każdym żądaniu z bębna znika to, co przysłał klient: bajty żądania (z tokenem i treścią), obiekt z żądania i jawne hasło do `Hash::make`, a także dwie liczby losowe od operatora, które po logowaniu są sekretem nowego tokenu.
 - `GET /` to strona powitalna (widok w SAKO, z licznikiem żądań i zajętością bębna), a `GET /up` to health check jak w Laravelu 11.
 - `./sakosan down` / `up` (503 `Service Unavailable` dla wszystkich żądań) i `./sakosan about`.
-- Log na taśmie magnetycznej H: każde żądanie to blok TM z 27 słów (ścieżka po 3 bajty w słowie), rotowany jak kanał `daily` na komplecie 10 szpul po 1000 wpisów (około 86 KB z około 10 mln znaków szpuli). Szpula 0 to bieżący log i program na niej startuje, więc żądanie nie zmienia szpul; pełna szpula 0 idzie (1000 wpisów) na następną szpulę archiwum (1–9 w kółko, ostatnia na bębnie 98) i zaczyna się od nowa, a `./sakosan pail [N]` wypisuje ostatnie N wpisów (domyślnie 20, z kilku szpul) w formacie `laravel.log` (`[2026-12-06 20:43:52] local.WARNING: GET /api/nope 404 {"user_id":8}`). Bez śledzenia na żywo: działający program trzyma blokadę taśmy i bębna.
+- Log na taśmie magnetycznej H: każde żądanie to blok TM z 27 słów (ścieżka po 3 bajty w słowie), rotowany jak kanał `daily`: bieżący log to jedna szpula na taśmie H, do 1000 wpisów (około 86 KB z około 10 mln znaków szpuli), więc żądanie nie zmienia szpul; pełna idzie blok po bloku na następną z 9 szpul archiwum na taśmie G (w kółko, ostatnia na bębnie 98), a taśma H zaczyna się od nowa. Bez bufora na cały zbiór: rozdział musi się zmieścić w pamięci ZAM-41, a `./sakosan pail [N]` wypisuje ostatnie N wpisów (domyślnie 20, z kilku szpul) w formacie `laravel.log` (`[2026-12-06 20:43:52] local.WARNING: GET /api/nope 404 {"user_id":8}`). Bez śledzenia na żywo: działający program trzyma blokadę taśmy i bębna.
 - Prawdziwa tabela `migrations` (tabela 20), jak w Laravelu, tylko z `created_at` / `updated_at`. Migracja nie zna swojej nazwy, więc kluczem są dwie liczby z nazwy pliku: `2026_12_06_151934_…` → data `261206`, godzina `151934`. `make build` (`framework/cgi/migrations.awk`) owija każdy plik migracji w migrator: `( )=MGB(261206, 151934, M02())`, kod migracji, `( )=MGE(…)`. Migracją może więc być dowolny kod SAKO, nie tylko `Schema::create`.
 - Zmiana typu kolumny (`->change()`) to migracja, która mówi oba typy: `( )=CHANGE_COLUMN(TASK(), TASK_DESCRIPTION, TYPE_BYTES, TYPE_TEXT)` w `2026_12_07_120000_change_description_to_text` zmienia `tasks.description` z `BAJTY` na `TEKST`, żeby opisy mogły mieć polskie litery i emoji. Model ma już nowy typ; migracja najpierw sprawdza wszystkie wiersze (długość, znaki 0–255, gdy celem są `BAJTY`) oraz liczy wiersze bębna potrzebne na nowe wiersze, i przepisuje je dopiero, gdy wszystkie pasują i wolnych wierszy starcza. Inaczej kończy się `FAIL` z `Column change failed on row id 1: character 322 does not fit BAJTY (0-255). Nothing was changed.` (albo `the new rows need 3 more drum rows, only 0 are free`), zostaje oczekująca, a `migrate` się na niej zatrzymuje. Pozostałe pola tekstowe idą z prawdziwą długością, więc przepisanie nie zajmuje wierszy na puste miejsce. Zmiana na ten sam typ nic nie robi. Na czas przepisywania bęben 312 trzyma numer tabeli: sako.rs zapisuje bęben także po błędzie wykonania, więc przerwane przepisywanie zostawia znacznik, a każdy następny `migrate` odmawia (`A column change was interrupted, so a table is half converted.`), dopóki bęben nie wróci z kopii albo nie pójdzie `migrate:fresh`.
 - `./sakosan migrate` jak w Laravelu: przy pierwszym uruchomieniu `INFO  Preparing database.` / `Creating migration table`, potem `INFO  Nothing to migrate.` albo tylko oczekujące migracje z `DONE`, w nowym batchu (ostatni batch w tabeli + 1, więc nieudany migrate nie zjada numeru); `migrate:status` z `Ran at / Batch / Status` (`2026-12-07 00:41:36 [1] Ran`, `Pending`) albo `Migration table not found.`, niczego nie zakładając; `migrate:fresh` usuwa wszystkie tabele i wykonuje wszystko od nowa.
@@ -188,7 +188,7 @@ Bycie adminem to sprawa aplikacji, nie frameworka: przykład ma tabelę `admins`
 | 15–19 | limit żądań (zostało, limit, `Retry-After`), status odpowiedzi do logu, czy metoda QUERY |
 | 84, 86 | `?zapytanie`: początek i koniec w bajtach żądania |
 | 88, 90 | czas od operatora (sekundy od 1970, liczba ułamkowa), skrót adresu IP klienta |
-| 92–98 | konsola: licznik zgłoszeń komend, dokładna, ile skrótów, ostatni skrót, wybrana, akcja jądra; ostatnia szpula archiwum logu (0: jeszcze żadna) |
+| 92–98 | konsola: licznik zgłoszeń komend, dokładna, ile skrótów, ostatni skrót, wybrana, akcja jądra; ostatnia szpula archiwum logu na taśmie G (0: jeszcze żadna) |
 | 312 | zmiana kolumny przepisuje tę tabelę (zostaje, gdy przepisywanie przerwano) |
 | 313–315 | błąd migracji: znak albo potrzebne wiersze (albo numer tabeli), id wiersza albo wolne wiersze, powód (1–5 zmiana kolumny, 6 numer tabeli spoza 1–20) |
 | 317–320 | migrator: wykonać migrację, tryb, liczba oczekujących, batch tego uruchomienia |
@@ -242,7 +242,7 @@ public/               DocumentRoot: .htaccess, index.cgi, build/ (resources/ sko
 resources/            views/index.html, js/app.js, css/app.css: front pod /app
 routes/               api.sako (routes/api.php), console.sako (routes/console.php)
 storage/
-  logs/               log na taśmie H (laravel.0.tape … laravel.9.tape), sako.log
+  logs/               log: taśma H (laravel.0.tape), archiwum na taśmie G (laravel-archive.0…8.tape), sako.log
   framework/tmp/      pliki tymczasowe operatora
 tests/Feature/        TaskTest.sako (testy samego frameworka są w framework/tests)
 docker/               Dockerfile (sako.rs z GitHuba + httpd:2.4), apache.conf, entrypoint
@@ -279,7 +279,7 @@ SAKO rozróżnia podprogramy po pierwszych 3 znakach nazwy, a zmienne po 4. To c
 - Cała baza to 896 wierszy. `find` i zapytania przeglądają całą pulę (nie ma indeksów). Obiekt ma najwyżej 512 słów logicznie (tyle mieści obiekt z żądania), a treść żądania 4096 bajtów.
 - Zapytanie: do 8 warunków, do 4 filtrów tekstowych po 39 znaków, model do 40 pól (opis tabeli ma 12 znaków nazwy). Klucze obce: do 3 na tabelę, w tabelach 1–20.
 - `make:migration` odwołuje się do modelu o nazwie z 3 pierwszych liter (`create_posts_table` → `POS`), bo schemat tabeli opisuje model. Migracja bez modelu nie zbuduje się.
-- Log trzyma 10 szpul × 1000 wpisów; koniec zbioru trzeba znaleźć, czytając szpulę 0 do końca, bo `POSUN` za koniec taśmy to błąd.
+- Log trzyma 10 × 1000 wpisów (taśma H i 9 szpul na taśmie G); koniec zbioru trzeba znaleźć, czytając szpulę 0 do końca, bo `POSUN` za koniec taśmy to błąd.
 - Liczby ułamkowe w JSON mają 4 miejsca po kropce; brak wykładnika w parserze.
 - Jedno żądanie naraz: bęben jest blokowany na czas działania programu.
 
