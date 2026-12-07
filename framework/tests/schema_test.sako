@@ -104,3 +104,28 @@ GDY 0 > K : 2, INACZEJ 3
 3) C = 1
 2) ( )=ATR(C)
 WROC
+PODPROGRAM : ( )=TLB(X)
+CALKOWITE : X, MRC(), A, ID, T, MSK, F, B, D, TM, Z
+GDY X = 0 : 90, INACZEJ 1
+90) TEKST
+the next migrate batch is the last batch in the migrations table plus one
+WROC
+1) F = 2
+( )=SCH(MRC(), F)
+Z = 0
+(B) = MLB(Z)
+( )=ASM(0, B)
+T = MRC(1)
+MSK = 1
+D = 261207
+TM = 120000
+B = 3
+(A, ID) = NEW(MRC())
+PISZ NA BEBEN OD A : T, MSK, ID, D, TM, B
+B = 1
+TM = 120001
+(A, ID) = NEW(MRC())
+PISZ NA BEBEN OD A : T, MSK, ID, D, TM, B
+(B) = MLB(Z)
+( )=ASM(3, B)
+WROC

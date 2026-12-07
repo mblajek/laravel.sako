@@ -5,5 +5,6 @@
 /database/beben.bin
 /database/beben-dev.bin
 /database/*.lock
+/database/backups
 /public/resources
 /local

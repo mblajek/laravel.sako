@@ -8,6 +8,8 @@
 # A SAKO program cannot write files or run other programs, so it asks the operator:
 #   #FILE path ... #END   write a file in app/ or example/ (make:model, make:migration)
 #   #OPERATOR TEST        make test (the tests live in a separate ./application-dev)
+#   #OPERATOR BACKUP      keep the copy of the drum taken before this run (migrate that has
+#                         something to run, migrate:fresh) in database/backups, last 10 copies
 set -euo pipefail
 cd "$(dirname "$0")"
 
@@ -20,6 +22,17 @@ export LC_ALL=C
 make -s build >/dev/null || exit 1
 [ $# -gt 0 ] || set -- list
 
+# The drum is copied before every command (a few hundred KB; sako replaces the file by an
+# atomic rename, so cp sees a whole drum) and the copy is kept only on #OPERATOR BACKUP.
+drum=$(sed -n 's/^beben *= *[^:;]*:\([^ ;]*\).*/\1/p' sako.ini)
+copy=
+if [ -n "$drum" ] && [ -s "$drum" ]; then
+    copy=$(mktemp "$drum.XXXXXX")
+    cp "$drum" "$copy"
+fi
+trap '[ -z "$copy" ] || rm -f "$copy"' EXIT
+
+rc=0
 out=$({
     echo CMD
     od -An -N8 -tu4 /dev/urandom | awk '{ print $1 % 4194304; print $2 % 4194304 }'
@@ -27,9 +40,20 @@ out=$({
     printf '%s' "$*" | od -An -v -tu1 | awk '
         { for (i = 1; i <= NF; i++) b[n++] = $i }
         END { print n + 1; for (i = 0; i < n; i++) printf "%s ", b[i]; print 0; print "*" }'
-} | ./application 2> >(grep -v -e '^ZMIEN SZPULE NA' -e '^\*\** X[ZPC] (wiersz [0-9]*)$' >&2) | awk -v raw=1 -f framework/cgi/decode.awk)
+} | ./application 2> >(grep -v -e '^ZMIEN SZPULE NA' -e '^\*\** X[ZPC] (wiersz [0-9]*)$' >&2) | awk -v raw=1 -f framework/cgi/decode.awk) || rc=$?
 
-if grep -qx '#OPERATOR TEST' <<<"$out"; then exec make -s test; fi
+if grep -q '#OPERATOR BACKUP' <<<"$out" && [ -n "$copy" ]; then
+    mkdir -p database/backups
+    backup=database/backups/beben-$(date +%Y-%m-%d-%H%M%S).bin
+    mv "$copy" "$backup"
+    copy=
+    ls -1t database/backups/beben-*.bin | tail -n +11 | xargs -r rm -f --
+    printf '\n   INFO  Drum backed up to [%s].\n' "$backup"
+fi
+if grep -qx '#OPERATOR TEST' <<<"$out"; then
+    [ -z "$copy" ] || rm -f "$copy"
+    exec make -s test
+fi
 
 src=$([ -f app/api.sako ] && echo app || echo example)
 files=$(sed -n 's/^#FILE //p' <<<"$out")
@@ -37,7 +61,8 @@ for f in $files; do
     if [ -e "$src/$f" ]; then printf '\n   ERROR  File [%s] already exists.\n\n' "$src/$f" >&2; exit 1; fi
     mkdir -p "$(dirname "$src/$f")"
 done
-awk -v src="$src" '/^#FILE / { f = src "/" $2; next } /^#END$/ { f = ""; next } f != "" { print > f; next } { print }' <<<"$out"
+awk -v src="$src" '/#OPERATOR BACKUP/ { sub(/#OPERATOR BACKUP/, ""); if ($0 == "") next }
+    /^#FILE / { f = src "/" $2; next } /^#END$/ { f = ""; next } f != "" { print > f; next } { print }' <<<"$out"
 if [ -n "$files" ]; then
     for f in $files; do
         case $f in models/*) kind=Model ;; *) kind=Migration ;; esac
@@ -45,4 +70,5 @@ if [ -n "$files" ]; then
     done
     echo
 fi
+[ "$rc" -eq 0 ] || exit "$rc"
 ! grep -q '^  ERROR  ' <<<"$out"

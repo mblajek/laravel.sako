@@ -74,7 +74,8 @@ function usersUrl() {
   if (u.sort !== '-created_at') q.set('sort', u.sort);
   if (u.page > 1) q.set('page', u.page);
   for (const [k, v] of Object.entries(u.filter)) if (v) q.set(k, v);
-  return '/app/users' + (q.size ? '?' + q : '');
+  const qs = q.toString();
+  return '/app/users' + (qs ? '?' + qs : '');
 }
 function tasksUrl() {
   return '/app' + (state.filter === 'all' ? '' : '?done=' + (state.filter === 'done' ? 1 : 0));
