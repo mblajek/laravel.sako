@@ -14,6 +14,9 @@
 # and the new ./application replaces the old one by a rename (a running index.cgi keeps the old).
 
 SAKO ?= sako
+# -k: ./application and ./application-dev hold ZAM-41 machine code from the sako.rs compiler
+# (sako -z -k: no parsing at start). make build SAKO_FLAGS= builds the interpreted version.
+SAKO_FLAGS ?= -k
 B    := bootstrap/cache
 # Migrations ordered by file name (date first), as in Laravel.
 MIGRATIONS := $(sort $(wildcard database/migrations/*.sako))
@@ -27,7 +30,7 @@ SOURCES := $(shell find framework app routes database/migrations -mindepth 1 \( 
 # The front end (served at /app): resources/views, js and css, copied to public/build like Vite's output
 ASSETS := $(wildcard resources/views/* resources/js/* resources/css/*)
 
-.PHONY: up down bash build test
+.PHONY: up down bash build test FORCE
 
 up:
 	APP_UID=$$(id -u) APP_GID=$$(id -g) docker compose up -d --build
@@ -40,7 +43,12 @@ bash:
 
 build: application public/build
 
-application: $(SOURCES)
+# the flags are part of the build: switching between -k and the interpreter rebuilds
+$(B)/flags: FORCE
+	@mkdir -p $(B)
+	@echo '$(SAKO_FLAGS)' | cmp -s - $@ || echo '$(SAKO_FLAGS)' > $@
+
+application: $(SOURCES) $(B)/flags
 	@mkdir -p $(B) storage/logs storage/framework/tmp
 	awk -v subs=$(B)/migration-names.sako -f framework/cgi/migrations.awk $(MIGRATIONS) > $(B)/migrations.sako
 	cat framework/*.sako framework/models/*.sako > $(B)/framework.sako
@@ -54,7 +62,7 @@ application: $(SOURCES)
 	  cat $(B)/http-chapters.sako; } > $(B)/chapters.sako
 	{ cat $(B)/chapters.sako; echo ROZDZIAL 60; cat framework/kernel/9-no-tests.sako; } > $(B)/mains.sako
 	awk -v mains=$(B)/mains.sako -f framework/cgi/chapters.awk $(LIBS) > $(B)/build.sako
-	$(SAKO) -m sako.ini -z $(B)/application.new $(B)/build.sako
+	$(SAKO) $(SAKO_FLAGS) -m sako.ini -z $(B)/application.new $(B)/build.sako
 	mv -f $(B)/application.new application
 
 # Swapped in whole, not deleted and copied in place (a page being loaded keeps the old files)
@@ -72,6 +80,6 @@ test: build
 	@awk -f framework/cgi/tests.awk $(TESTS) > $(B)/tests.sako
 	@cat $(B)/chapters.sako $(B)/tests.sako > $(B)/mains-dev.sako
 	@awk -v mains=$(B)/mains-dev.sako -f framework/cgi/chapters.awk $(LIBS) $(TESTS) > $(B)/build-dev.sako
-	@$(SAKO) -m sako-dev.ini -z application-dev $(B)/build-dev.sako
+	@$(SAKO) $(SAKO_FLAGS) -m sako-dev.ini -z application-dev $(B)/build-dev.sako
 	@echo TEST | ./application-dev | awk -v raw=1 -f framework/cgi/decode.awk | tee $(B)/test.out
 	@! grep -q ' failed' $(B)/test.out
