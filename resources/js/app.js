@@ -50,6 +50,9 @@ function toast(msg) {
 const hours = n => Math.round(n * 100) / 100 + ' h';
 const count = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
 const when = iso => iso ? new Date(iso).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '—';
+// In a table cell: the date and the time on two lines.
+const whenLines = iso => iso ? [new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }), h('br'),
+  new Date(iso).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })] : '—';
 // Numbers go as numbers and everything else as typed: let the backend judge it.
 const num = v => { const t = String(v ?? '').trim().replace(',', '.'); return t !== '' && !isNaN(t) ? Number(t) : t; };
 
@@ -248,10 +251,13 @@ function taskItem(t) {
 function usersView() {
   const u = state.users, m = u.meta;
   const sortBy = field => { u.sort = u.sort === field ? '-' + field : field; u.page = 1; go(usersUrl()); };
-  const th = (field, text) => {
+  const th = (field, text, attrs = {}) => {
     const dir = u.sort === field ? 'ascending' : u.sort === '-' + field ? 'descending' : 'none';
-    return h('th', { 'aria-sort': dir }, h('button', { class: 'sort', onclick: () => sortBy(field) }, text, h('span', { class: 'arrow' }, dir === 'ascending' ? '▲' : dir === 'descending' ? '▼' : '↕')));
+    return h('th', { 'aria-sort': dir, ...attrs }, h('button', { class: 'sort', onclick: () => sortBy(field) }, text, h('span', { class: 'arrow' }, dir === 'ascending' ? '▲' : dir === 'descending' ? '▼' : '↕')));
   };
+  const two = { rowspan: 2 };
+  // name and email are cut to the column width; the whole text is in the tooltip
+  const cut = (text, kid = text) => h('td', { title: text }, h('div', { class: 'cut' }, kid));
   let timer;
   const filterInput = field => h('input', { value: u.filter[field], placeholder: 'filter…', 'aria-label': `Filter ${field}`, oninput: e => {
     u.filter[field] = e.target.value; u.page = 1;
@@ -266,18 +272,23 @@ function usersView() {
   const open = row => go('/app/users/' + row.id);
   return [
     h('h1', {}, 'Users'),
-    h('p', { class: 'sub' }, 'Sorting, filters, task counts (withCount) and pages come from the backend: ',
+    h('p', { class: 'sub' }, 'Sorting, filters, task counts (withCount), hours still to do (withSum) and pages come from the backend: ',
       h('code', {}, 'QUERY /api/users'), ' with the body ', h('code', {}, JSON.stringify(usersQuery()))),
-    h('div', { class: 'card table-wrap' }, h('table', {},
+    h('div', { class: 'card table-wrap' }, h('table', { class: 'users' },
       h('thead', {},
-        h('tr', {}, th('id', 'id'), th('name', 'Name'), th('email', 'Email'), th('tasks_count', 'Tasks'), th('created_at', 'Created'), h('th', {}, 'Role')),
-        h('tr', { class: 'filters-row' }, h('td'), h('td', {}, filterInput('name')), h('td', {}, filterInput('email')), h('td'), h('td'), h('td'))),
+        h('tr', {}, th('id', 'id', two), th('name', 'Name', two), th('email', 'Email', two), h('th'),
+          h('th', { colspan: 2, class: 'group' }, 'To do'), th('created_at', 'Created', two), h('th', two, 'Role')),
+        h('tr', {}, th('tasks_count', 'Tasks', { class: 'num' }), h('th', { class: 'num' }, 'cnt'), h('th', { class: 'num' }, 'h')),
+        h('tr', { class: 'filters-row' }, h('td'), h('td', {}, filterInput('name')), h('td', {}, filterInput('email')), h('td'), h('td'), h('td'), h('td'), h('td'))),
       h('tbody', {}, u.rows.length ? u.rows.map(r => h('tr', { class: 'click', onclick: () => open(r) },
         h('td', { class: 'mono' }, r.id),
-        h('td', {}, link('/app/users/' + r.id, { class: 'link', onclick: e => e.stopPropagation() }, r.name)),
-        h('td', {}, r.email), h('td', { class: 'mono num' }, r.tasks_count), h('td', { class: 'mono' }, when(r.created_at)),
+        cut(r.name, link('/app/users/' + r.id, { class: 'link', onclick: e => e.stopPropagation() }, r.name)),
+        cut(r.email),
+        h('td', { class: 'mono num' }, r.tasks_count), h('td', { class: 'mono num' }, r.todo_count),
+        h('td', { class: 'mono num' }, r.todo_hours == null ? '—' : Math.round(r.todo_hours * 100) / 100),
+        h('td', { class: 'mono' }, whenLines(r.created_at)),
         h('td', {}, r.admin_id != null ? h('span', { class: 'badge' }, 'admin') : h('span', { class: 'muted' }, '—'))))
-        : h('tr', {}, h('td', { colspan: 6, class: 'empty' }, 'Nobody matches the filters.'))))),
+        : h('tr', {}, h('td', { colspan: 8, class: 'empty' }, 'Nobody matches the filters.'))))),
     m && h('div', { class: 'pager' },
       h('button', { class: 'btn small', disabled: m.current_page <= 1, onclick: () => { u.page--; go(usersUrl()); } }, '← Previous'),
       h('span', {}, `Page ${m.current_page} of ${m.last_page} · ${count(m.total, 'user')}`),

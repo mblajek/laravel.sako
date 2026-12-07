@@ -34,7 +34,7 @@ curl -X POST localhost:7683/api/tasks -d '{"title":"Laravel port – ZAM-41","ho
 - `$fillable`: a column in the field description (0 guarded, i.e. ignored; 1 fillable; 2 only on create, then `The password field is prohibited.`).
 - Foreign keys: the second dimension of an integer field is the parent table. `W=1` is `foreignId()->constrained()->restrictOnDelete()`, `W=-1` is `cascadeOnDelete()`. This also gives the `exists` rule (`The selected user id is invalid.`). Deleting a parent that a restrict key points to fails like SQLite: `500 SQLSTATE[23000]: Integrity constraint violation: 19 FOREIGN KEY constraint failed (…delete from "users" where "id" = 9)`. Cascades go any number of levels deep (a child's own cascade children go too), and a restrict key anywhere in that tree blocks the whole delete, so nothing is deleted halfway. In the example, sessions cascade; `UserController@destroy` deletes the tasks with the user (`$user->tasks()->delete()`), unless something else, such as the admin role, restricts it.
 - `created_at` / `updated_at` (field type 5): the operator supplies the time (`date +%s`) and SAKO computes the ISO date `2026-12-06T18:01:01.000000Z` itself (days → civil date).
-- Query builder `DBQ`/`DBW`/`DBO`/`DBG`, eager loading (`with('admin')` with one drum scan per page) and `withCount('tasks')` with `?sort=-tasks_count`.
+- Query builder `DBQ`/`DBW`/`DBO`/`DBG`, eager loading (`with('admin')` with one drum scan per page) and `withCount('tasks')` with `?sort=-tasks_count`. `withCount`/`withSum` with a `where` (tasks still to do and their hours) run as a subquery per user, one drum scan each, as SQL would, with no list in memory.
 - Query string like `spatie/laravel-query-builder` plus `->paginate()`: `GET /api/users?filter[name]=ł&sort=-created_at&page=2&per_page=10` returns `{"data":[…],"links":{…},"meta":{"current_page":2,…,"total":40}}`. Text filters are case-insensitive "contains", Polish letters included; several filters combine with AND.
 - Relations: `hasMany`, `hasOne`, `belongsTo` and eager loading into JSON (`GET /api/user` returns the user with `"tasks":[...]`).
 - One row pool on the drum (896 × 64 words) shared by all tables. Long objects take continuation rows when they do not fit: `description` holds 400 characters. A deleted object frees its rows, and ids keep growing (autoincrement). Freed rows are zeroed, so a deleted user's email and password hash do not stay in the drum file; a text that got shorter leaves no old tail behind it either, and gives its spare continuation rows back. Queries and `hasMany` return every matching object (up to the whole pool); a page holds up to 100.
@@ -58,11 +58,11 @@ curl -X POST localhost:7683/api/tasks -d '{"title":"Laravel port – ZAM-41","ho
 - Before `migrate` runs anything (and before `migrate:fresh`) `sakosan` keeps a copy of the drum: `INFO  Drum backed up to [database/backups/beben-2026-12-07-153000.bin].`, the last 10 copies. The copy is taken before every command, and SAKO says whether to keep it (`#OPERATOR BACKUP`). To restore: `cp database/backups/beben-….bin database/beben.bin`.
 - The log is on magnetic tape H: every request is one 27-word tape block (the path packed three bytes per word), rotated like the `daily` channel: the current log is one reel on tape H with up to 1000 entries (about 86 KB of a reel's ten million characters), so a request changes no reels; when it is full, its entries are streamed block by block to the next of 9 archive reels on tape G (a ring, the last one on drum 98) and tape H starts again. No buffer for the whole set: a chapter has to fit in the ZAM-41's memory. `./sakosan pail [N]` prints the last N entries (20 by default) across reels in `laravel.log` format (`[2026-12-06 20:43:52] local.WARNING: GET /api/nope 404 {"user_id":8}`). No live follow: a running program holds the lock on the tape and the drum.
 - `./sakosan make:model Post` (`app/Models/Post.sako` and its migration) and `make:migration create_posts_table` (`database/migrations/`): SAKO writes SAKO code (a model with `id`, `name`, `created_at`, `updated_at` and a migration with the date in its name), and `sakosan` saves the files. Names that are not a valid class name or table name are rejected, and so are models whose 3-letter subroutine is already taken (`Order` → `ORD`, the framework's `READ_WORDS`); `make build` collects the taken names. The table number is the first free one in 1–19 (20 is `migrations`).
-- Application commands (`routes/console.sako`, like `routes/console.php`): `./sakosan app:report [id]`, `./sakosan app:admin <id> [--revoke]`. Also `./sakosan inspire`.
+- Application commands (`routes/console.sako`, like `routes/console.php`): `./sakosan app:users`, `./sakosan app:admin <id> [--revoke]`. Also `./sakosan inspire`.
 - Tests in SAKO: `make test` (or `./sakosan test`) appends `framework/tests` and `tests/Feature` to `./application-dev`, which embeds `sako-dev.ini` (its own drum `database/beben-dev.bin` and tape `storage/logs/laravel-dev.tape`, like `.env.testing`), and prints the result like Pest (`PASS`, `✓`, `Failed asserting that 3 is identical to 4.`, `Tests: 13 passed (42 assertions)`).
 
 **Front end**
-- No dependencies (`resources/`, copied to `public/build` and served at `/app`, in English): every screen has its own URL (`/app?done=0`, `/app/users?sort=-tasks_count&page=2`, `/app/users/5`), back and forward work, and the logo leads to the welcome page at `/`. Sign-in and registration, my tasks with stats, filters, editing and descriptions, password change, maintenance screen. An admin gets the user list (sortable columns, also by task count, filters in the header, pages) and a user page laid out like Jetstream's profile: profile, admin role, a new password without the old one (admins only) and account deletion. Forms have no browser validation: 422 errors come from SAKO and show next to the fields.
+- No dependencies (`resources/`, copied to `public/build` and served at `/app`, in English): every screen has its own URL (`/app?done=0`, `/app/users?sort=-tasks_count&page=2`, `/app/users/5`), back and forward work, and the logo leads to the welcome page at `/`. Sign-in and registration, my tasks with stats, filters, editing and descriptions, password change, maintenance screen. An admin gets the user list (sortable columns, also by task count, tasks still to do and their hours, filters in the header, pages) and a user page laid out like Jetstream's profile: profile, admin role, a new password without the old one (admins only) and account deletion. Forms have no browser validation: 422 errors come from SAKO and show next to the fields.
 
 ## Hash::make in SAKO
 
@@ -169,14 +169,14 @@ A model cannot be stored as numbers, so `DBQ` writes the table number and the fi
 ( )=JHM(USR(), BA, TSK(), 4)       K) {"id":1,...,"tasks":[...]}  (load('tasks'))
 ```
 
-**Application commands** (`routes/console.sako`, the counterpart of `routes/console.php`): `( )=CMD(SIGNATURE(), HANDLER())`. The signature is a model without a table whose name is the command's name (`app:report`); `ARG(K)` returns the K-th argument as a number. `( )=H(1)` prints the description, `( )=H(0)` runs the command.
+**Application commands** (`routes/console.sako`, the counterpart of `routes/console.php`): `( )=CMD(SIGNATURE(), HANDLER())`. The signature is a model without a table whose name is the command's name (`app:users`); `ARG(K)` returns the K-th argument as a number. `( )=H(1)` prints the description, `( )=H(0)` runs the command.
 
 ```
-$ ./sakosan app:report
-    1  Ada <ada@zam41.pl>:   2 zadań, zrobione   1, godzin  +5.00
-    2  Jan <jan@zam41.pl>:   0 zadań, zrobione   0, godzin  +0.00
 $ ./sakosan app:admin 1
   INFO  Ada <ada@zam41.pl> is now an admin.
+$ ./sakosan app:users
+     1  Ada <ada@zam41.pl>  admin
+     2  Jan <jan@zam41.pl>
 $ ./sakosan app:nope
   ERROR  Command "app:nope" is not defined.
 ```
@@ -237,7 +237,7 @@ The layout of a Laravel project (laravel/laravel); `framework/` plays the part o
 
 ```
 app/
-  Console/Commands/   application commands: AdminCommand (app:admin), ReportCommand (app:report)
+  Console/Commands/   application commands: AdminCommand (app:admin), UsersCommand (app:users)
   Http/Controllers/   TaskController, UserController, CurrentUserController
   Models/             Task, Admin (User and Session come with the framework, framework/models)
   Policies/           TaskPolicy, UserPolicy (the gates)
@@ -294,7 +294,7 @@ SAKO tells subroutines apart by their first 3 characters and variables by their 
 
 ## Next
 
-- The ZAM-41 compiler (`sako -k`, sako.rs) takes the whole program: chapters overlap in memory [G 215–216], and each fits in 856–32 768 (the tightest, users, has 6 853 words to spare). `make test SAKO="sako -k"` passes, and the compiled `./application` answers a sequence of requests and commands with output and drum identical to the interpreter. Calls of formal functions go through `MODEL_VALUE` and `GATE_VALUE`, because every such call compiles into a branch for every function passed by name in the chapter, and the main program has no blocks, because the compiler reserves those in every chapter. Subroutine blocks are static and add up, so routines that never run at the same time share one: one request buffer for HTTP and the console, a key and a value in one block in the JSON parser, bytes unpacked straight into the caller's block. Next: a typical ZAM-41 left a program 856–15 872 (`PAO : 15872`); 5 of the 10 chapters fit that today (0, migrate and three test chapters).
+- The ZAM-41 compiler (`sako -k`, sako.rs) takes the whole program: chapters overlap in memory [G 215–216], and each fits in 856–32 768 (the tightest, users, has 6 593 words to spare). `make test SAKO="sako -k"` passes, and the compiled `./application` answers a sequence of requests and commands with output and drum identical to the interpreter. Calls of formal functions go through `MODEL_VALUE` and `GATE_VALUE`, because every such call compiles into a branch for every function passed by name in the chapter, and the main program has no blocks, because the compiler reserves those in every chapter. Subroutine blocks are static and add up, so routines that never run at the same time share one: one request buffer for HTTP and the console, a key and a value in one block in the JSON parser, bytes unpacked straight into the caller's block. Next: a typical ZAM-41 left a program 856–15 872 (`PAO : 15872`); 5 of the 10 chapters fit that today (0, migrate and three test chapters).
 - Token expiry.
 - Replacing `od`/`awk` with `mod_sed` in Apache.
 - `sakosan route:cache`: a SAKO → SAKO route compiler.

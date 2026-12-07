@@ -22,7 +22,7 @@ curl -X POST localhost:7683/api/tasks -d '{"title":"Port Laravela – ZAM-41","h
 - 404 i 405 z komunikatami jak w Laravelu (POST na `/api/tasks/12` to 405, bo store nie ma `{id}`), `400 Malformed JSON.`
 - Walidacja z opisu modelu (typ, długość, wymagane, min, max): `422 {"message":"The hours field must not be greater than 24.","errors":{"hours":[...]}}`.
 - Jedna linia na endpoint, z bramką uprawnień (`PUB`, `ATH`, `SLF`, w przykładzie `TOW`, `ISA`, `UPL`) → 401 `Unauthenticated.` / 403 `This action is unauthorized.`
-- Query builder `DBQ`/`DBW`/`DBO`/`DBG`, eager loading (`with('admin')` jednym przeglądem bębna na stronę) i `withCount('tasks')` z sortowaniem `?sort=-tasks_count`.
+- Query builder `DBQ`/`DBW`/`DBO`/`DBG`, eager loading (`with('admin')` jednym przeglądem bębna na stronę) i `withCount('tasks')` z sortowaniem `?sort=-tasks_count`. `withCount`/`withSum` z `where` (zadania do zrobienia i ich godziny) to podzapytanie na każdego użytkownika, jeden przegląd bębna na każde, jak w SQL, bez listy w pamięci.
 - Klucze obce: drugi wymiar pola całkowitego to numer tabeli rodzica. `W=1` to `foreignId()->constrained()->restrictOnDelete()`, a `W=-1` to `cascadeOnDelete()`. Daje to regułę `exists` (`The selected user id is invalid.`). `DELETE` rodzica, na którego wskazuje klucz z restrict, kończy się błędem jak z SQLite: `500 SQLSTATE[23000]: Integrity constraint violation: 19 FOREIGN KEY constraint failed (…delete from "users" where "id" = 9)`. Kaskada idzie na dowolną głębokość (dzieci dziecka też znikają), a klucz z restrict gdziekolwiek w tym drzewie blokuje całe usunięcie, więc nic nie znika do połowy. W przykładzie sesje mają cascade; zadania usuwa razem z kontem `UserController@destroy` (`$user->tasks()->delete()`), a admina restrict nie pozwala usunąć, dopóki ma rolę.
 - Migracje frameworka: `users` i `sessions` (tabele 1 i 2), przed migracjami aplikacji.
 - Hasła: typ pola 4 to `'hashed'` + `$hidden`. Działają `Hash::make` i `Hash::check` w SAKO.
@@ -46,12 +46,12 @@ curl -X POST localhost:7683/api/tasks -d '{"title":"Port Laravela – ZAM-41","h
 - `sakosan` to sam operator: buduje `./application` i podaje mu `CMD`, liczby losowe, czas i bajty polecenia. Wszystkie komendy (frameworka i aplikacji) zgłaszają się w SAKO przez `( )=CMD(SYGNATURA(), OBSŁUGA())`: dopasowanie nazwy i skrótu jak w artisanie (`abo` → `about`, `mak:mod` → `make:model`, `mi:` → `Did you mean one of these?`), `list` z przestrzeniami nazw, opisy i `Command "x" is not defined.` liczy program SAKO w kilku przebiegach. Operator robi tylko to, czego SAKO nie umie: zapisuje pliki (`#FILE`) i uruchamia `make test` (`#OPERATOR TEST`). Jest też `./sakosan inspire`.
 - `./sakosan make:model Post` (`app/Models/Post.sako` z migracją) i `make:migration create_posts_table` (`database/migrations/`): SAKO pisze kod SAKO (model z polami `id`, `name`, `created_at`, `updated_at` i migrację z datą w nazwie), a `sakosan` zapisuje pliki. Nazwy, które nie są poprawną nazwą klasy albo tabeli, są odrzucane, podobnie jak modele, których 3-literowy podprogram jest już zajęty (`Order` → `ORD`, czyli `READ_WORDS` frameworka); listę zajętych nazw składa `make build`. Numer tabeli to pierwszy wolny z 1–19 (20 to `migrations`).
 - Testy w SAKO: `make test` (albo `./sakosan test`) dokleja `framework/tests` i `tests/Feature` do `./application-dev` z wbudowanym `sako-dev.ini` (osobny bęben `database/beben-dev.bin` i taśma `storage/logs/laravel-dev.tape`, jak `.env.testing`) i wypisuje wynik jak Pest (`PASS`, `✓`, `Failed asserting that 3 is identical to 4.`, `Tests: 13 passed (42 assertions)`).
-- Front bez zależności (`resources/`, kopiowane do `public/build` i podawane pod `/app`, po angielsku): każdy ekran ma swój adres (`/app?done=0`, `/app/users?sort=-tasks_count&page=2`, `/app/users/5`), działają wstecz i dalej, a logo prowadzi na stronę powitalną `/`. Logowanie i rejestracja, moje zadania ze statystykami, filtrami, edycją i opisem, zmiana hasła, ekran przerwy technicznej. Admin dostaje listę użytkowników (sortowanie po kolumnach, też po liczbie zadań, filtry w nagłówkach, strony) i stronę użytkownika w układzie profilu z Jetstreamu: profil, rola admina, nowe hasło bez starego (tylko admin) i usunięcie konta. Formularze nie mają walidacji przeglądarki: błędy 422 przychodzą z SAKO i pokazują się przy polach.
+- Front bez zależności (`resources/`, kopiowane do `public/build` i podawane pod `/app`, po angielsku): każdy ekran ma swój adres (`/app?done=0`, `/app/users?sort=-tasks_count&page=2`, `/app/users/5`), działają wstecz i dalej, a logo prowadzi na stronę powitalną `/`. Logowanie i rejestracja, moje zadania ze statystykami, filtrami, edycją i opisem, zmiana hasła, ekran przerwy technicznej. Admin dostaje listę użytkowników (sortowanie po kolumnach, też po liczbie zadań, zadania do zrobienia i ich godziny, filtry w nagłówkach, strony) i stronę użytkownika w układzie profilu z Jetstreamu: profil, rola admina, nowe hasło bez starego (tylko admin) i usunięcie konta. Formularze nie mają walidacji przeglądarki: błędy 422 przychodzą z SAKO i pokazują się przy polach.
 - Relacje: `hasMany`, `hasOne`, `belongsTo` i eager loading do JSON (`GET /api/user` zwraca użytkownika z `"tasks":[...]`).
 - Wspólna pula wierszy na bębnie (896 × 64 słowa) dla wszystkich tabel. Długie obiekty dokładają wiersze-kontynuacje, kiedy się nie mieszczą: `description` ma 400 znaków. Usunięty obiekt zwalnia wiersze, a id dalej rośnie (autoincrement). Zwolnione wiersze są zerowane, więc e-mail i hash hasła usuniętego użytkownika nie zostają w pliku bębna; skrócony tekst też nie zostawia za sobą ogona starej wartości i oddaje zbędne kontynuacje. Zapytania i `hasMany` zwracają wszystkie pasujące obiekty (najwyżej całą pulę); strona ma do 100.
 - Dwa typy tekstu. `TEKST` (typ 3) to UTF-24: znak Unicode na 24-bitowe słowo (21 bitów mieści cały Unicode, z emoji), więc pole na N znaków zajmuje dokładnie 1 + N słów i nigdy nie zawodzi na nietypowych znakach. `BAJTY` (typ 6) trzyma znaki 0–255 po 3 w słowie: na e-maile, kody i tokeny (`users.email`); inny znak to 422 z komunikatem reguły `ascii` Laravela (`… must only contain single-byte alphanumeric characters and symbols.`). Z e-mailem w bajtach użytkownik mieści się w jednym wierszu bębna. Pakowanie bajtów i przepakowanie UTF-8 ↔ UTF-24 są w `framework/text.sako` (korzysta z nich też log).
 - Napisy w JSON przyjmują cały Unicode: 4-bajtowe UTF-8 i `\uXXXX`, z parami zastępczymi (`\ud83d\ude80` → 🚀); surogat bez pary staje się U+FFFD, jak w `TextDecoder` przeglądarki.
-- Komendy aplikacji (`routes/console.sako`, jak `routes/console.php`): `./sakosan app:report [id]`, `./sakosan app:admin <id> [--revoke]`.
+- Komendy aplikacji (`routes/console.sako`, jak `routes/console.php`): `./sakosan app:users`, `./sakosan app:admin <id> [--revoke]`.
 - Pełny UTF-8 w napisach (do U+FFFF), mimo że KW6 zna tylko wielkie litery: SAKO dostaje bajty jako liczby i oddaje znaki jako liczby.
 - Brak tabeli: `500 SQLSTATE[HY000]: General error: 1 no such table: tasks`.
 
@@ -160,14 +160,14 @@ Modelu nie da się zapisać jako liczby, więc `DBQ` zapisuje na bębnie numer t
 ( )=JHM(USR(), BA, TSK(), 4)       K) {"id":1,...,"tasks":[...]}  (load('tasks'))
 ```
 
-**Komendy aplikacji** (`routes/console.sako`, odpowiednik `routes/console.php`): `( )=CMD(SYGNATURA(), OBSŁUGA())`. Sygnatura to model bez tabeli, którego nazwa jest nazwą komendy (`app:report`), a `ARG(K)` daje K-ty argument jako liczbę. `( )=H(1)` wypisuje opis, `( )=H(0)` wykonuje komendę:
+**Komendy aplikacji** (`routes/console.sako`, odpowiednik `routes/console.php`): `( )=CMD(SYGNATURA(), OBSŁUGA())`. Sygnatura to model bez tabeli, którego nazwa jest nazwą komendy (`app:users`), a `ARG(K)` daje K-ty argument jako liczbę. `( )=H(1)` wypisuje opis, `( )=H(0)` wykonuje komendę:
 
 ```
-$ ./sakosan app:report
-    1  Ada <ada@zam41.pl>:   2 zadań, zrobione   1, godzin  +5.00
-    2  Jan <jan@zam41.pl>:   0 zadań, zrobione   0, godzin  +0.00
 $ ./sakosan app:admin 1
   INFO  Ada <ada@zam41.pl> is now an admin.
+$ ./sakosan app:users
+     1  Ada <ada@zam41.pl>  admin
+     2  Jan <jan@zam41.pl>
 $ ./sakosan app:nic
   ERROR  Command "app:nic" is not defined.
 ```
@@ -228,7 +228,7 @@ Układ projektu Laravela (laravel/laravel); `framework/` gra rolę `vendor/larav
 
 ```
 app/
-  Console/Commands/   komendy aplikacji: AdminCommand (app:admin), ReportCommand (app:report)
+  Console/Commands/   komendy aplikacji: AdminCommand (app:admin), UsersCommand (app:users)
   Http/Controllers/   TaskController, UserController, CurrentUserController
   Models/             Task, Admin (User i Session są we frameworku, framework/models)
   Policies/           TaskPolicy, UserPolicy (bramki)
@@ -285,7 +285,7 @@ SAKO rozróżnia podprogramy po pierwszych 3 znakach nazwy, a zmienne po 4. To c
 
 ## Dalej
 
-- Kompilator ZAM-41 (`sako -k`, sako.rs) przyjmuje cały program: rozdziały nakładają się w pamięci [G 215–216], a każdy mieści się w 856–32 768 (najciaśniej użytkownicy, 6 853 słowa zapasu). `make test SAKO="sako -k"` przechodzi, a skompilowane `./application` odpowiada na ciąg żądań i komend z wydrukiem i bębnem identycznym jak w interpreterze. Wywołania funkcji formalnych idą przez `MODEL_VALUE` i `GATE_VALUE`, bo każde takie wywołanie kompiluje się w gałąź na każdą funkcję przekazywaną w rozdziale przez nazwę, a program główny nie ma bloków, bo kompilator rezerwuje je w każdym rozdziale. Bloki podprogramów są statyczne i się sumują, więc podprogramy, które nigdy nie działają naraz, dzielą jeden: jeden bufor żądania dla HTTP i konsoli, klucz i wartość w jednym bloku parsera JSON, bajty rozpakowywane od razu do bloku wołającego. Dalej: typowy ZAM-41 zostawiał programowi 856–15 872 (`PAO : 15872`); dziś mieści się tak 5 z 10 rozdziałów (0, migracje i trzy rozdziały testów).
+- Kompilator ZAM-41 (`sako -k`, sako.rs) przyjmuje cały program: rozdziały nakładają się w pamięci [G 215–216], a każdy mieści się w 856–32 768 (najciaśniej użytkownicy, 6 593 słowa zapasu). `make test SAKO="sako -k"` przechodzi, a skompilowane `./application` odpowiada na ciąg żądań i komend z wydrukiem i bębnem identycznym jak w interpreterze. Wywołania funkcji formalnych idą przez `MODEL_VALUE` i `GATE_VALUE`, bo każde takie wywołanie kompiluje się w gałąź na każdą funkcję przekazywaną w rozdziale przez nazwę, a program główny nie ma bloków, bo kompilator rezerwuje je w każdym rozdziale. Bloki podprogramów są statyczne i się sumują, więc podprogramy, które nigdy nie działają naraz, dzielą jeden: jeden bufor żądania dla HTTP i konsoli, klucz i wartość w jednym bloku parsera JSON, bajty rozpakowywane od razu do bloku wołającego. Dalej: typowy ZAM-41 zostawiał programowi 856–15 872 (`PAO : 15872`); dziś mieści się tak 5 z 10 rozdziałów (0, migracje i trzy rozdziały testów).
 - Wygasanie tokenów.
 - Zamiana `od`/`awk` na `mod_sed` w Apache.
 - `sakosan route:cache`: kompilator tras SAKO → SAKO.

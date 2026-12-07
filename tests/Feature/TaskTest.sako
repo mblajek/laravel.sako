@@ -1,5 +1,5 @@
 K) ================================================================
-K) TESTY APLIKACJI: BRAMKA TASKPOLICY I WITHCOUNT('TASKS')
+K) TESTY APLIKACJI: BRAMKA TASKPOLICY, WITHCOUNT('TASKS') I WITHSUM
 K) ================================================================
 PODPROGRAM : ( )=TTO(X)
 CALKOWITE : MTUI, BUSR
@@ -58,6 +58,59 @@ POWTORZ : I=1(1)3
 ( )=ASM(3, C)
 (C) = ILE(A2)
 ( )=ASM(0, C)
+WROC
+PODPROGRAM : ( )=TTD(X)
+CALKOWITE : MTDN, MTHR, MTUI
+MTDN = 2
+MTHR = 3
+MTUI = 4
+CALKOWITE : X, TSK(), A, ID, T, MSK, OD, OH, OU, F, I, U, D, C, ZERO, TU, TD
+BLOK (3) : TU, TD
+TABLICA (3) : TH
+1.5 2.0 0.25 4.0
+*
+GDY X = 0 : 90, INACZEJ 1
+90) TEKST
+users list sums the hours of tasks still to do (withSum with a where)
+WROC
+1) F = 2
+( )=SCH(TSK(), F)
+T = TSK(1)
+MSK = 1
+(OD) = FOF(TSK(), MTDN)
+(OH) = FOF(TSK(), MTHR)
+(OU) = FOF(TSK(), MTUI)
+K) UZYTKOWNIK 1: DO ZROBIENIA 1.5 I 0.25, ZROBIONE 2.0; UZYTKOWNIK 2: DO ZROBIENIA 4.0
+TU(0) = 1
+TU(1) = 1
+TU(2) = 1
+TU(3) = 2
+TD(0) = 0
+TD(1) = 1
+TD(2) = 0
+TD(3) = 0
+*) (A, ID) = NEW(TSK())
+PISZ NA BEBEN OD A : T, MSK, ID
+U = TU(I)
+D = TD(I)
+H = TH(I)
+PISZ NA BEBEN OD A+OU : U
+PISZ NA BEBEN OD A+OD : D
+PISZ NA BEBEN OD A+OH : H
+POWTORZ : I=0(1)3
+ZERO = 0
+U = 1
+(C, S) = WSM(TSK(), MTUI, U, MTDN, ZERO, MTHR)
+( )=ASM(2, C)
+( )=AEQ(1.75, S)
+U = 2
+(C, S) = WSM(TSK(), MTUI, U, MTDN, ZERO, MTHR)
+( )=ASM(1, C)
+( )=AEQ(4.0, S)
+U = 3
+(C, S) = WSM(TSK(), MTUI, U, MTDN, ZERO, MTHR)
+( )=ASM(0, C)
+( )=AEQ(0.0, S)
 WROC
 PODPROGRAM : ( )=TRD(X)
 CALKOWITE : MTUI

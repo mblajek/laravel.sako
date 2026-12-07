@@ -1,7 +1,7 @@
 K) ================================================================
 K) KONSOLA: ( )=CMD(SYGNATURA(), OBSLUGA())   ~ ARTISAN::COMMAND(...)
 K) SYGNATURA TO MODEL BEZ TABELI: JEGO NAZWA TO NAZWA KOMENDY (NP.
-K) APP:REPORT). OBSLUGA TO ( )=H(0); ( )=H(1) WYPISUJE TYLKO OPIS KOMENDY
+K) APP:USERS). OBSLUGA TO ( )=H(0); ( )=H(1) WYPISUJE TYLKO OPIS KOMENDY
 K) (DO SAKOSAN LIST, TRYB 4). ARGUMENTY: ARG(K) -> K-TA LICZBA.
 K) ================================================================
 PODPROGRAM : ( )=CMD(S(), H())
