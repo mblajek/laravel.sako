@@ -53,25 +53,24 @@ V(0) = 97
 ( )=ASM(0, OK)
 WROC
 PODPROGRAM : ( )=TTP(X)
-CALKOWITE : X, V, R, W, BY, H, N, I, OK, NW, NB, S
+CALKOWITE : X, V, R, W, BY, B2, N, I, OK, NW, NB, S
 BLOK (499) : V, R
 BLOK (511) : W
-BLOK (1535) : BY
+BLOK (1535) : BY, B2
 TABLICA (9) : S
 Z=90 A=97 Z=380 O=243 L=322 C=263 SP=32 E=8364 A=97 L=320
 *
 GDY X = 0 : 90, INACZEJ 1
 90) TEKST
-text is packed as UTF-8, three bytes per drum word, and reads back intact
+UTF-8 bytes pack three per drum word and decode back intact
 WROC
 1) *) V(I) = S(I)
 POWTORZ : I=0(1)9
-(H) = PTE(*V, 10, *W)
-( )=ASM(10, DIV(H, 4096))
-( )=ASM(17, MOD(H, 4096))
-NB = MOD(H, 4096)
-( )=UPB(*W, NB, *BY)
-(N) = UDE(*BY, NB, *R, 499)
+(NB) = UEN(*V, 10, *BY)
+( )=ASM(17, NB)
+(NW) = PKB(*BY, NB, *W)
+( )=UPB(*W, NB, *B2)
+(N) = UDE(*B2, NB, *R, 499)
 ( )=ASM(10, N)
 OK = 1
 *) GDY R(I) = V(I) : 2, INACZEJ 3

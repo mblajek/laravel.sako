@@ -21,10 +21,10 @@ curl -X POST localhost:7683/api/tasks -d '{"title":"Laravel port – ZAM-41","ho
 - `GET /api/tasks`, `GET /api/tasks/{id}`, `POST`, `PATCH` (only the fields sent), `PUT`, `DELETE`.
 - One line per endpoint, with a gate (`PUB`, `ATH`, `SLF`; in the example also `TOW`, `ISA`, `UPL`) → 401 `Unauthenticated.` / 403 `This action is unauthorized.`
 - Route model binding: `/api/tasks/77` → `404 {"message":"No query results for model [App\\Models\\Task] 77"}`. A guest gets 401 before the lookup (`auth` runs before `SubstituteBindings`), so nobody can probe which ids exist.
-- 404 and 405 with Laravel's messages, `400 Malformed JSON.`
+- 404 and 405 with Laravel's messages (a POST to `/api/tasks/12` is a 405, since store has no `{id}`), `400 Malformed JSON.`
 - The new HTTP `QUERY` method (a GET with a body): `curl -X QUERY localhost:7683/api/users -d '{"filter":{"name":"ł"},"sort":"-tasks_count","page":1}'` does the same as URL parameters (`filter[name]=ł&…` in the body works too). The framework flattens the JSON into a query string next to the request bytes, so the query builder reads both the same way. The front end loads the user list this way.
 - Rate limiting on chosen routes: `( )=APT(GET, TSK(), TIX(), TOW(), 60)` is `->middleware('throttle:60,1')`, i.e. 60 per minute per signed-in user (per IP for guests), after auth and before route model binding. `X-RateLimit-Limit` / `X-RateLimit-Remaining` headers, then `429 {"message":"Too Many Attempts."}` with `Retry-After`. `route:list` shows `throttle:60,1`.
-- Login throttling as in Breeze: 5 wrong passwords per minute per target account, then `422 Too many login attempts. Please try again in 59 seconds.` (even with the right password); a successful login clears the counter. The limiter never evicts a running window, so the lockout cannot be wiped by guessing on other accounts.
+- Login throttling as in Breeze: 5 wrong passwords per minute per target account, then `422 Too many login attempts. Please try again in 59 seconds.` (even with the right password); a successful login clears the counter. The limiter never evicts a running window, so the lockout cannot be wiped by guessing on other accounts. When all 32 windows are running, login is closed for a minute even with the right password, rather than left unthrottled. An unknown email gets the same `Hash::check` as a real one, so the response time does not tell which accounts exist.
 - `GET /` is a welcome page (a view rendered by SAKO, with the request counter and drum usage), `GET /up` is the Laravel 11 health check.
 - `./sakosan down` / `up` (503 `Service Unavailable` for every request) and `./sakosan about`.
 
@@ -48,7 +48,7 @@ curl -X POST localhost:7683/api/tasks -d '{"title":"Laravel port – ZAM-41","ho
 - Passwords: field type 4 is `'hashed'` + `$hidden`. `Hash::make` and `Hash::check` work in SAKO.
 - Sanctum-like login: `POST /api/login` returns an `id|secret` token for `Authorization: Bearer …`. Plus `GET /api/user`, `POST /api/logout` and `PUT /api/password` with `old`, `new`, `repeat`.
 - Tasks belong to a user: the controller sets `user_id` from the token, and the `TOW` gate (a policy) lets only the owner in.
-- Nothing the client sent stays on the drum file: after every request the request bytes (with the token and the body), the parsed request object and the plaintext password for `Hash::make` are zeroed.
+- Nothing the client sent stays on the drum file: after every request the request bytes (with the token and the body), the parsed request object and the plaintext password for `Hash::make` are zeroed, and so are the operator's two random numbers, which after a login are the new token's secret.
 
 **Console (`sakosan`)**
 - `sakosan` is just the operator: it builds `./application` and feeds it `CMD`, two random numbers, the time and the command's bytes. Every command (framework and application) registers itself in SAKO with `( )=CMD(SIGNATURE(), HANDLER())`; matching names and artisan-style abbreviations (`abo` → `about`, `mak:mod` → `make:model`, `mi:` → `Did you mean one of these?`), `list` with namespaces, descriptions and `Command "x" is not defined.` are all computed by the SAKO program in several passes. The operator only does what SAKO cannot: it writes files (`#FILE`) and runs `make test` (`#OPERATOR TEST`).
@@ -57,7 +57,7 @@ curl -X POST localhost:7683/api/tasks -d '{"title":"Laravel port – ZAM-41","ho
 - `./sakosan migrate` like Laravel: `INFO  Preparing database.` / `Creating migration table` on the first run, then `INFO  Nothing to migrate.` or only the pending migrations with `DONE`, in a new batch (the last batch in the table + 1, so a failed run does not use up a number); `migrate:status` with `Ran at / Batch / Status` (`2026-12-07 00:41:36 [1] Ran`, `Pending`), or `Migration table not found.` without creating anything; `migrate:fresh` drops every table and runs everything again.
 - Before `migrate` runs anything (and before `migrate:fresh`) `sakosan` keeps a copy of the drum: `INFO  Drum backed up to [database/backups/beben-2026-12-07-153000.bin].`, the last 10 copies. The copy is taken before every command, and SAKO says whether to keep it (`#OPERATOR BACKUP`). To restore: `cp database/backups/beben-….bin database/beben.bin`.
 - The log is on magnetic tape H: every request is one 27-word tape block (the path packed three bytes per word), rotated like the `daily` channel over a set of 10 reels with 1000 entries each (about 86 KB of a reel's ten million characters). Reel 0 is the current log, and the program starts on it, so a request changes no reels; when it is full, its 1000 entries are copied to the next archive reel (1–9 in a ring, the last one on drum 98) and reel 0 starts again. `./sakosan pail [N]` prints the last N entries (20 by default) across reels in `laravel.log` format (`[2026-12-06 20:43:52] local.WARNING: GET /api/nope 404 {"user_id":8}`). No live follow: a running program holds the lock on the tape and the drum.
-- `./sakosan make:model Post` and `make:migration create_posts_table`: SAKO writes SAKO code (a model with `id`, `name`, `created_at`, `updated_at` and a migration with the date in its name), and `sakosan` saves the files. Names that are not a valid class name or table name are rejected.
+- `./sakosan make:model Post` and `make:migration create_posts_table`: SAKO writes SAKO code (a model with `id`, `name`, `created_at`, `updated_at` and a migration with the date in its name), and `sakosan` saves the files. Names that are not a valid class name or table name are rejected, and so are models whose 3-letter subroutine is already taken (`Order` → `ORD`, the framework's `READ_WORDS`); `make build` collects the taken names. The table number is the first free one in 1–19 (20 is `migrations`).
 - Application commands (`routes/console.php`): `./sakosan app:report [id]`, `./sakosan app:admin <id> [--revoke]`. Also `./sakosan inspire`.
 - Tests in SAKO: `make test` (or `./sakosan test`) appends `framework/tests` and `<app>/tests` to `./application-dev`, which embeds `sako-dev.ini` (its own drum `database/beben-dev.bin` and tape `var/log/laravel-dev.tape`, like `.env.testing`), and prints the result like Pest (`PASS`, `✓`, `Failed asserting that 3 is identical to 4.`, `Tests: 13 passed (42 assertions)`).
 
@@ -93,7 +93,7 @@ browser ─► Apache ─► public/.htaccess (/, /up, /api/*) ─► public/ind
 
 **The operator** (`public/index.cgi`, for now sh + od + awk) turns `METHOD URI\nAUTHORIZATION\nBODY` into numbers for `CZYTAJ : *B`, and the `[ 322` tokens of the response into UTF-8 characters. It adds two random numbers, the time (`date +%s`) and a hash of the client's IP address for the rate limiter. One day `mod_sed` in Apache will do this.
 
-**Building** (`make build`): the SAKO main program must be contiguous, so the kernel is glued together from pieces, and the application's migrations, routes and commands are fragments of the main program. The result is `./application`, a standalone file from `sako -z` with `sako.ini` embedded (drum `database/beben.bin`, tape H `var/log/laravel.N.tape`). `make test` glues the same plus the tests into `./application-dev`.
+**Building** (`make build`): the SAKO main program must be contiguous, so the kernel is glued together from pieces, and the application's migrations, routes and commands are fragments of the main program. It only does work when a source changed (`sakosan` runs it before every command), and the new file replaces the old one by a rename, so a running request keeps the old one. The result is `./application`, a standalone file from `sako -z` with `sako.ini` embedded (drum `database/beben.bin`, tape H `var/log/laravel.N.tape`). `make test` glues the same plus the tests into `./application-dev`.
 
 ```
 framework/kernel/1-head.sako   declarations, the operator's command from line 1 (HTTP, CMD, TEST), migrate
@@ -191,7 +191,7 @@ Being an admin is the application's business, not the framework's: the example h
 | address | contents |
 |---|---|
 | 1 | request counter |
-| 2, 3 | salt and token secret for the current request (2 × 22 bits from `/dev/urandom`) |
+| 2, 3 | salt and token secret for the current request (2 × 22 bits from `/dev/urandom`); zeroed after the request |
 | 4 | ran out of rows while writing (507) |
 | 5, 6 | the signed-in user and their session (from the token), 0 = guest |
 | 7, 8 | always 0 (reading a field from a row that does not exist yet) |
@@ -205,7 +205,7 @@ Being an admin is the application's business, not the framework's: the example h
 | 92–98 | console: command counter, exact match, number of abbreviation matches, last match, chosen one, kernel action; last archive log reel (0 = none yet) |
 | 100–300 | path |
 | 312 | a column change is rewriting this table (left behind when the rewrite was interrupted) |
-| 313–315 | column change error: character or rows needed, row id or rows free, reason |
+| 313–315 | migration error: character or rows needed (or the table number), row id or rows free, reason (1–5 column change, 6 table number outside 1–20) |
 | 317–320 | migrator: run this migration, mode, pending count, batch of this run |
 | 340+T, 360+T | table T exists, next id of table T (1 users, 2 sessions, 3+ application, 20 migrations) |
 | 512–1023 | request object (word 1: mask of the fields sent); zeroed after the request |

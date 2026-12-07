@@ -10,10 +10,14 @@ mkdir -p var/tmp var/log
 t=var/tmp/req.$$
 # The operator's dice: two 22-bit numbers (salt, token secret) and the wall clock (date +%s).
 set -- $(od -An -N8 -tu4 /dev/urandom) "$(date +%s)"
+# The drum takes 4096 words per request, so one byte more is enough for SAKO's 413;
+# the rest of a bigger body is never read, buffered or written to var/tmp.
+len=${CONTENT_LENGTH:-0}
+if [ "$len" -gt 4097 ]; then len=4097; fi
 
 {
     printf '%s %s\n%s\n' "$REQUEST_METHOD" "$REQUEST_URI" "$HTTP_AUTHORIZATION"
-    if [ "${CONTENT_LENGTH:-0}" -gt 0 ]; then head -c "$CONTENT_LENGTH"; fi
+    if [ "$len" -gt 0 ]; then head -c "$len"; fi
 } | od -An -v -tu1 | awk -v r1="$1" -v r2="$2" -v tm="$3" -v ip="${REMOTE_ADDR:-}" '
     BEGIN {
         print "HTTP"; print r1 % 4194304; print r2 % 4194304; print tm "."

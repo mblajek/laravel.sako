@@ -62,7 +62,8 @@ WROC
 PODPROGRAM : ( )=TRD(X)
 CALKOWITE : MTUI
 MTUI = 4
-CALKOWITE : X, USR(), TSK(), A, U, B, ID, T, MSK, OFF, F, R
+CALKOWITE : X, USR(), TSK(), A, U, B, ID, T, MSK, OFF, F, R, N, S
+BLOK (895) : S
 GDY X = 0 : 90, INACZEJ 1
 90) TEKST
 a user with tasks is protected by restrictOnDelete
@@ -79,16 +80,16 @@ T = TSK(1)
 PISZ NA BEBEN OD B : T, MSK, ID
 (OFF) = FOF(TSK(), MTUI)
 PISZ NA BEBEN OD B+OFF : U
-T = 1
 X = 0
-(R) = RST(T, U, X)
+(R, N) = DPL(A, X, *S)
 ( )=ASM(1, R)
 X = TSK(1)
-(R) = RST(T, U, X)
+(R, N) = DPL(A, X, *S)
 ( )=ASM(0, R)
+( )=ASM(2, N)
 X = 0
 ( )=FRE(B)
-(R) = RST(T, U, X)
+(R, N) = DPL(A, X, *S)
 ( )=ASM(0, R)
 WROC
 PODPROGRAM : ( )=TCC(X)

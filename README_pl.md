@@ -19,7 +19,7 @@ curl -X POST localhost:7683/api/tasks -d '{"title":"Port Laravela – ZAM-41","h
 
 - `GET /api/tasks`, `GET /api/tasks/{id}`, `POST`, `PATCH` (tylko przysłane pola), `PUT`, `DELETE`.
 - Route model binding: `/api/tasks/77` → `404 {"message":"No query results for model [App\\Models\\Task] 77"}`. Gość dostaje 401 jeszcze przed szukaniem obiektu (middleware `auth` przed `SubstituteBindings`), więc nie da się sprawdzić, które id istnieją.
-- 404 i 405 z komunikatami jak w Laravelu, `400 Malformed JSON.`
+- 404 i 405 z komunikatami jak w Laravelu (POST na `/api/tasks/12` to 405, bo store nie ma `{id}`), `400 Malformed JSON.`
 - Walidacja z opisu modelu (typ, długość, wymagane, min, max): `422 {"message":"The hours field must not be greater than 24.","errors":{"hours":[...]}}`.
 - Jedna linia na endpoint, z bramką uprawnień (`PUB`, `ATH`, `SLF`, w przykładzie `TOW`, `ISA`, `UPL`) → 401 `Unauthenticated.` / 403 `This action is unauthorized.`
 - Query builder `DBQ`/`DBW`/`DBO`/`DBG`, eager loading (`with('admin')` jednym przeglądem bębna na stronę) i `withCount('tasks')` z sortowaniem `?sort=-tasks_count`.
@@ -34,8 +34,8 @@ curl -X POST localhost:7683/api/tasks -d '{"title":"Port Laravela – ZAM-41","h
 - Zapytanie z adresu jak `spatie/laravel-query-builder` i `->paginate()`: `GET /api/users?filter[name]=ł&sort=-created_at&page=2&per_page=10` zwraca `{"data":[…],"links":{…},"meta":{"current_page":2,…,"total":40}}`. Filtr tekstu działa jak „zawiera”, bez wielkości liter, także dla polskich liter; kilka filtrów naraz to AND.
 - Nowa metoda HTTP `QUERY` (GET z treścią): `curl -X QUERY localhost:7683/api/users -d '{"filter":{"name":"ł"},"sort":"-tasks_count","page":1}'` robi to samo, co parametry w adresie (`filter[name]=ł&…` w treści też działa). Framework zamienia JSON na napis zapytania obok bajtów żądania, więc query builder czyta jedno i drugie tak samo. Front pobiera tak listę użytkowników.
 - Limit żądań na wybranych trasach: `( )=APT(GET, TSK(), TIX(), TOW(), 60)` to `->middleware('throttle:60,1')`, czyli 60 na minutę na zalogowanego użytkownika (gościa na adres IP), po auth, a przed route model binding. Nagłówki `X-RateLimit-Limit` / `X-RateLimit-Remaining`, potem `429 {"message":"Too Many Attempts."}` z `Retry-After`. `route:list` pokazuje `throttle:60,1`.
-- Logowanie jak w Breeze: 5 złych haseł na minutę na konto, na które ktoś się loguje, potem `422 Too many login attempts. Please try again in 59 seconds.` (także przy dobrym haśle); udane logowanie czyści licznik. Limiter nie zabiera trwającego okna innemu kluczowi, więc blokady nie da się wymazać zgadywaniem na innych kontach.
-- Po każdym żądaniu z bębna znika to, co przysłał klient: bajty żądania (z tokenem i treścią), obiekt z żądania i jawne hasło do `Hash::make`.
+- Logowanie jak w Breeze: 5 złych haseł na minutę na konto, na które ktoś się loguje, potem `422 Too many login attempts. Please try again in 59 seconds.` (także przy dobrym haśle); udane logowanie czyści licznik. Limiter nie zabiera trwającego okna innemu kluczowi, więc blokady nie da się wymazać zgadywaniem na innych kontach. Gdy trwają wszystkie 32 okna, logowanie jest zamknięte na minutę także przy dobrym haśle, zamiast zostać bez limitu. Nieznany e-mail dostaje ten sam `Hash::check` co prawdziwy, więc czas odpowiedzi nie zdradza, które konta istnieją.
+- Po każdym żądaniu z bębna znika to, co przysłał klient: bajty żądania (z tokenem i treścią), obiekt z żądania i jawne hasło do `Hash::make`, a także dwie liczby losowe od operatora, które po logowaniu są sekretem nowego tokenu.
 - `GET /` to strona powitalna (widok w SAKO, z licznikiem żądań i zajętością bębna), a `GET /up` to health check jak w Laravelu 11.
 - `./sakosan down` / `up` (503 `Service Unavailable` dla wszystkich żądań) i `./sakosan about`.
 - Log na taśmie magnetycznej H: każde żądanie to blok TM z 27 słów (ścieżka po 3 bajty w słowie), rotowany jak kanał `daily` na komplecie 10 szpul po 1000 wpisów (około 86 KB z około 10 mln znaków szpuli). Szpula 0 to bieżący log i program na niej startuje, więc żądanie nie zmienia szpul; pełna szpula 0 idzie (1000 wpisów) na następną szpulę archiwum (1–9 w kółko, ostatnia na bębnie 98) i zaczyna się od nowa, a `./sakosan pail [N]` wypisuje ostatnie N wpisów (domyślnie 20, z kilku szpul) w formacie `laravel.log` (`[2026-12-06 20:43:52] local.WARNING: GET /api/nope 404 {"user_id":8}`). Bez śledzenia na żywo: działający program trzyma blokadę taśmy i bębna.
@@ -44,7 +44,7 @@ curl -X POST localhost:7683/api/tasks -d '{"title":"Port Laravela – ZAM-41","h
 - `./sakosan migrate` jak w Laravelu: przy pierwszym uruchomieniu `INFO  Preparing database.` / `Creating migration table`, potem `INFO  Nothing to migrate.` albo tylko oczekujące migracje z `DONE`, w nowym batchu (ostatni batch w tabeli + 1, więc nieudany migrate nie zjada numeru); `migrate:status` z `Ran at / Batch / Status` (`2026-12-07 00:41:36 [1] Ran`, `Pending`) albo `Migration table not found.`, niczego nie zakładając; `migrate:fresh` usuwa wszystkie tabele i wykonuje wszystko od nowa.
 - Zanim `migrate` cokolwiek wykona (i przed `migrate:fresh`), `sakosan` zachowuje kopię bębna: `INFO  Drum backed up to [database/backups/beben-2026-12-07-153000.bin].`, ostatnie 10 kopii. Kopia powstaje przed każdą komendą, a SAKO mówi, czy ją zostawić (`#OPERATOR BACKUP`). Przywrócenie: `cp database/backups/beben-….bin database/beben.bin`.
 - `sakosan` to sam operator: buduje `./application` i podaje mu `CMD`, liczby losowe, czas i bajty polecenia. Wszystkie komendy (frameworka i aplikacji) zgłaszają się w SAKO przez `( )=CMD(SYGNATURA(), OBSŁUGA())`: dopasowanie nazwy i skrótu jak w artisanie (`abo` → `about`, `mak:mod` → `make:model`, `mi:` → `Did you mean one of these?`), `list` z przestrzeniami nazw, opisy i `Command "x" is not defined.` liczy program SAKO w kilku przebiegach. Operator robi tylko to, czego SAKO nie umie: zapisuje pliki (`#FILE`) i uruchamia `make test` (`#OPERATOR TEST`). Jest też `./sakosan inspire`.
-- `./sakosan make:model Post` i `make:migration create_posts_table`: SAKO pisze kod SAKO (model z polami `id`, `name`, `created_at`, `updated_at` i migrację z datą w nazwie), a `sakosan` zapisuje pliki. Nazwy, które nie są poprawną nazwą klasy albo tabeli, są odrzucane.
+- `./sakosan make:model Post` i `make:migration create_posts_table`: SAKO pisze kod SAKO (model z polami `id`, `name`, `created_at`, `updated_at` i migrację z datą w nazwie), a `sakosan` zapisuje pliki. Nazwy, które nie są poprawną nazwą klasy albo tabeli, są odrzucane, podobnie jak modele, których 3-literowy podprogram jest już zajęty (`Order` → `ORD`, czyli `READ_WORDS` frameworka); listę zajętych nazw składa `make build`. Numer tabeli to pierwszy wolny z 1–19 (20 to `migrations`).
 - Testy w SAKO: `make test` (albo `./sakosan test`) dokleja `framework/tests` i `<app>/tests` do `./application-dev` z wbudowanym `sako-dev.ini` (osobny bęben `database/beben-dev.bin` i taśma `var/log/laravel-dev.tape`, jak `.env.testing`) i wypisuje wynik jak Pest (`PASS`, `✓`, `Failed asserting that 3 is identical to 4.`, `Tests: 13 passed (42 assertions)`).
 - Front bez zależności (`example/resources/`, pod `/app`, po angielsku): każdy ekran ma swój adres (`/app?done=0`, `/app/users?sort=-tasks_count&page=2`, `/app/users/5`), działają wstecz i dalej, a logo prowadzi na stronę powitalną `/`. Logowanie i rejestracja, moje zadania ze statystykami, filtrami, edycją i opisem, zmiana hasła, ekran przerwy technicznej. Admin dostaje listę użytkowników (sortowanie po kolumnach, też po liczbie zadań, filtry w nagłówkach, strony) i stronę użytkownika w układzie profilu z Jetstreamu: profil, rola admina, nowe hasło bez starego (tylko admin) i usunięcie konta. Formularze nie mają walidacji przeglądarki: błędy 422 przychodzą z SAKO i pokazują się przy polach.
 - Relacje: `hasMany`, `hasOne`, `belongsTo` i eager loading do JSON (`GET /api/user` zwraca użytkownika z `"tasks":[...]`).
@@ -84,7 +84,7 @@ przeglądarka ─► Apache ─► public/.htaccess (/, /up, /api/*) ─► publ
 
 **Operator** (`public/index.cgi`, tymczasowo sh + od + awk) zamienia `METODA URI\nAUTHORIZATION\nTREŚĆ` na liczby dla `CZYTAJ : *B`, a w odpowiedzi tokeny `[ 322` na znaki UTF-8. Dokłada dwie liczby losowe, czas (`date +%s`) i skrót adresu IP dla rate limitera. Kiedyś zrobi to `mod_sed` w Apache.
 
-**Budowanie** (`make build`): program główny SAKO musi być ciągły, więc kernel jest sklejany z kawałków, a migracje, trasy i komendy aplikacji są fragmentami programu głównego. Wynik to `./application`, samodzielny plik z `sako -z` z wbudowanym `sako.ini` (bęben `database/beben.bin`, taśma H `var/log/laravel.N.tape`). `make test` skleja to samo z testami w `./application-dev`.
+**Budowanie** (`make build`): program główny SAKO musi być ciągły, więc kernel jest sklejany z kawałków, a migracje, trasy i komendy aplikacji są fragmentami programu głównego. Pracuje tylko wtedy, gdy zmieniło się jakieś źródło (`sakosan` woła go przed każdą komendą), a nowy plik zastępuje stary przez zmianę nazwy, więc trwające żądanie zostaje przy starym. Wynik to `./application`, samodzielny plik z `sako -z` z wbudowanym `sako.ini` (bęben `database/beben.bin`, taśma H `var/log/laravel.N.tape`). `make test` skleja to samo z testami w `./application-dev`.
 
 ```
 framework/kernel/1-head.sako   deklaracje, polecenie operatora z 1. wiersza (HTTP, CMD, TEST), migrate
@@ -182,7 +182,7 @@ Bycie adminem to sprawa aplikacji, nie frameworka: przykład ma tabelę `admins`
 | adres | zawartość |
 |---|---|
 | 1 | licznik żądań |
-| 2, 3 | sól i sekret tokenu z bieżącego żądania (2 × 22 bity z `/dev/urandom`) |
+| 2, 3 | sól i sekret tokenu z bieżącego żądania (2 × 22 bity z `/dev/urandom`); zerowane po żądaniu |
 | 4 | zabrakło wierszy przy zapisie (507) |
 | 9 | przerwa techniczna (`sakosan down`) |
 | 15–19 | limit żądań (zostało, limit, `Retry-After`), status odpowiedzi do logu, czy metoda QUERY |
@@ -190,7 +190,7 @@ Bycie adminem to sprawa aplikacji, nie frameworka: przykład ma tabelę `admins`
 | 88, 90 | czas od operatora (sekundy od 1970, liczba ułamkowa), skrót adresu IP klienta |
 | 92–98 | konsola: licznik zgłoszeń komend, dokładna, ile skrótów, ostatni skrót, wybrana, akcja jądra; ostatnia szpula archiwum logu (0: jeszcze żadna) |
 | 312 | zmiana kolumny przepisuje tę tabelę (zostaje, gdy przepisywanie przerwano) |
-| 313–315 | błąd zmiany kolumny: znak albo potrzebne wiersze, id wiersza albo wolne wiersze, powód |
+| 313–315 | błąd migracji: znak albo potrzebne wiersze (albo numer tabeli), id wiersza albo wolne wiersze, powód (1–5 zmiana kolumny, 6 numer tabeli spoza 1–20) |
 | 317–320 | migrator: wykonać migrację, tryb, liczba oczekujących, batch tego uruchomienia |
 | 5120 | jawne hasło do `Hash::make` po walidacji; zerowane po żądaniu |
 | 5, 6 | zalogowany użytkownik i jego sesja (z tokenu), 0 = gość |
