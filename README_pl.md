@@ -285,7 +285,7 @@ SAKO rozróżnia podprogramy po pierwszych 3 znakach nazwy, a zmienne po 4. To c
 
 ## Dalej
 
-- Pod kompilatorem ZAM-41 (`sako -k`, sako.rs) każdy rozdział mieści się w pamięci osobno: największy, użytkownicy (rozdział 11), zajmuje 32 287 z 32 768 słów, a rozdziały testów działają skompilowane z wydrukiem i bębnem identycznym jak w interpreterze. Całość kompilator jeszcze odrzuca (95 622 słowa), bo kładzie rozdziały jeden za drugim; ładowanie rozdziału na miejsce poprzedniego [G 215–216] to strona sako.rs. Z tego samego powodu wywołania funkcji formalnych idą przez `MODEL_VALUE` i `GATE_VALUE`: każde takie wywołanie kompiluje się w gałąź na każdą funkcję przekazywaną w rozdziale przez nazwę.
+- Kompilator ZAM-41 (`sako -k`, sako.rs) przyjmuje cały program: rozdziały nakładają się w pamięci [G 215–216], a każdy mieści się w 856–32 768 (najciaśniej użytkownicy, 202 słowa zapasu). `make test SAKO="sako -k"` przechodzi, a skompilowane `./application` odpowiada na ciąg żądań i komend z wydrukiem i bębnem identycznym jak w interpreterze. Wywołania funkcji formalnych idą przez `MODEL_VALUE` i `GATE_VALUE`, bo każde takie wywołanie kompiluje się w gałąź na każdą funkcję przekazywaną w rozdziale przez nazwę, a program główny nie ma bloków, bo kompilator rezerwuje je w każdym rozdziale. Dalej: typowy ZAM-41 zostawiał programowi 856–15 872 (`PAO : 15872`); dziś mieszczą się tak 4 rozdziały.
 - Wygasanie tokenów.
 - Zamiana `od`/`awk` na `mod_sed` w Apache.
 - `sakosan route:cache`: kompilator tras SAKO → SAKO.
