@@ -155,7 +155,7 @@ function authView() {
   };
   const tab = (id, text) => h('button', { type: 'button', role: 'tab', 'aria-selected': String(state.authTab === id), onclick: () => { state.authTab = id; render(); } }, text);
   return h('div', { class: 'auth' },
-    h('a', { class: 'brand', href: '/' }, 'LARAVEL SAKO'),
+    h('a', { class: 'brand', href: '/' }, 'LARAVEL ◊ SAKO'),
     h('p', { class: 'tag' }, 'Tasks on the ZAM-41 magnetic drum'),
     h('div', { class: 'card' },
       h('div', { class: 'tabs', role: 'tablist' }, tab('login', 'Sign in'), tab('register', 'Create account')),
@@ -171,7 +171,7 @@ function bar() {
   const current = state.view === 'user' ? 'users' : state.view;
   const nav = (id, href, text) => link(href, { class: 'nav-link', 'aria-current': current === id ? 'page' : null }, text);
   return h('header', { class: 'bar' }, h('div', { class: 'bar-in' },
-    h('a', { class: 'brand', href: '/' }, 'LARAVEL SAKO', h('small', {}, 'ZAM-41')),
+    h('a', { class: 'brand', href: '/' }, 'LARAVEL ◊ SAKO', h('small', {}, 'ZAM-41')),
     state.me.isAdmin && h('nav', { class: 'nav' }, nav('tasks', tasksUrl(), 'Tasks'), nav('users', usersUrl(), 'Users')),
     h('div', { class: 'who' },
       h('b', {}, state.me.name), state.me.isAdmin && h('span', { class: 'badge' }, 'admin'),
@@ -403,7 +403,7 @@ async function logout() {
 
 function maintenanceView() {
   return h('div', { class: 'auth' },
-    h('a', { class: 'brand', href: '/' }, 'LARAVEL SAKO'),
+    h('a', { class: 'brand', href: '/' }, 'LARAVEL ◊ SAKO'),
     h('div', { class: 'card maint' },
       h('h1', {}, '503'),
       h('p', {}, 'Down for maintenance. The operator is rewinding the tape.'),
