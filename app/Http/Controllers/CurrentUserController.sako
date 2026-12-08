@@ -1,6 +1,6 @@
 K) ================================================================
 K) GET /API/USER: ZALOGOWANY Z FLAGA ADMIN I ZADANIAMI
-K)   $REQUEST->USER()->LOAD('TASKS') + 'ADMIN' => $USER->ISADMIN()
+K)   $REQUEST->USER()->LOAD('TASKS') + 'ISADMIN' => $USER->ISADMIN()
 K) RELACJA HASMANY: TASKS.USER_ID (POLE 4) = USERS.ID
 K) ================================================================
 PODPROGRAM : ( )=UWT(M(), A, R)
@@ -19,10 +19,10 @@ TEKST
 ( )=JOO(USR(), BA)
 GDY B > 0 : 1, INACZEJ 2
 1) TEKST
-,"admin":true
+,"isAdmin":true
 SKOCZ DO 3
 2) TEKST
-,"admin":false
+,"isAdmin":false
 3) TEKST
 ,"tasks":
 (*L, N) = HMN(TSK(), MTUI, U)

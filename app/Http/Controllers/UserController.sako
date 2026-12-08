@@ -7,7 +7,7 @@ K)     ->PAGINATE()
 K) FILTRY, SORTOWANIE I STRONY Z FRAMEWORKA. TASKS_COUNT, TODO_COUNT I TODO_MINUTES TO
 K) POLA WYLICZANE MODELU USER: WITH_COUNT / WITH_SUM LICZA JE NAJPIERW DLA WSZYSTKICH
 K) UZYTKOWNIKOW, WIEC ?SORT=-TODO_MINUTES CZY FILTR DZIALAJA JAK NA KAZDYM POLU, A JSON
-K) POKAZUJE JE SAM. DO TEGO "ADMIN_ID" (ID WIERSZA ADMINS ALBO NULL).
+K) POKAZUJE JE SAM. DO TEGO "ISADMIN" (CZY JEST WIERSZ W ADMINS).
 K) ADMINA DOCIAGA WITH_ADMIN DLA CALEJ STRONY NARAZ (EAGER LOADING), A
 K) USER_WITH_ADMIN TO WYPISYWACZ PODSTAWIANY DO PAGINATE PRZEZ NAZWE.
 K) ================================================================
@@ -67,20 +67,17 @@ CALKOWITE : L, N, ADM()
 STRUKTURA (0) : L
 ( )=LHO(ADM(), MAUI, *L, N)
 WROC
+K) UZYTKOWNIK Z "ISADMIN": CZY MA WIERSZ W ADMINS (ZALADOWANY PRZEZ WITH_ADMIN)
 PODPROGRAM : ( )=UAD(M(), A)
-CALKOWITE : M(), A, B, AID
+CALKOWITE : M(), A, B
 (B) = WZI(A)
 ( )=JOO(M(), A)
-TEKST
-,"admin_id":
 GDY B > 0 : 1, INACZEJ 2
-1) CZYTAJ Z BEBNA OD B+1 : AID
-( )=PDG(AID, 1)
-SKOCZ DO 3
+1) TEKST
+,"isAdmin":true}
+WROC
 2) TEKST
-null
-3) TEKST
-}
+,"isAdmin":false}
 WROC
 K) ================================================================
 K) ADMINCONTROLLER@DESTROY: DELETE /API/ADMINS/{ID}; SWOJEGO ADMINA NIE ODBIERZESZ
@@ -98,7 +95,7 @@ GDY O = U : 2, INACZEJ 1
 WROC
 2) ( )=HDR(422)
 TEKST
-{"message":"You cannot revoke your own admin role.","errors":{"user_id":["You cannot revoke your own admin role."]}}
+{"message":"You cannot revoke your own admin role.","errors":{"userId":["You cannot revoke your own admin role."]}}
 LINIA
 WROC
 K) ================================================================

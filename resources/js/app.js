@@ -1,7 +1,7 @@
 // Laravel SAKO example: a "Tasks" app on a REST API written in SAKO (no dependencies).
 // Validation happens in the backend: forms have no browser rules, and 422 errors are shown
 // next to the fields. The token from POST /api/login lives in localStorage (Authorization: Bearer).
-// Every screen has its own URL: /app, /app?done=0, /app/users?sort=-tasks_count&page=2, /app/users/5.
+// Every screen has its own URL: /app, /app?done=0, /app/users?sort=-tasksCount&page=2, /app/users/5.
 'use strict';
 const root = document.getElementById('app');
 const store = {
@@ -11,7 +11,7 @@ const store = {
 const state = {
   token: store.get('sako-token'), me: null, tasks: [], view: 'tasks', filter: 'all',
   editing: null, authTab: 'login', userId: null, user: null,
-  users: { rows: [], meta: null, sort: '-created_at', page: 1, filter: { name: '', email: '' } },
+  users: { rows: [], meta: null, sort: '-createdAt', page: 1, filter: { name: '', email: '' } },
 };
 
 async function api(path, method = 'GET', body) {
@@ -75,7 +75,7 @@ function showErrors(form, e) {
 // --- URLs: the address bar holds the screen and its filters ---
 function usersUrl() {
   const u = state.users, q = new URLSearchParams();
-  if (u.sort !== '-created_at') q.set('sort', u.sort);
+  if (u.sort !== '-createdAt') q.set('sort', u.sort);
   if (u.page > 1) q.set('page', u.page);
   for (const [k, v] of Object.entries(u.filter)) if (v) q.set(k, v);
   const qs = q.toString();
@@ -90,7 +90,7 @@ function fromUrl() {
   if (user) { state.view = 'user'; state.userId = Number(user[1]); }
   else if (path === '/app/users') {
     state.view = 'users';
-    state.users.sort = q.get('sort') || '-created_at';
+    state.users.sort = q.get('sort') || '-createdAt';
     state.users.page = Number(q.get('page')) || 1;
     state.users.filter = { name: q.get('name') || '', email: q.get('email') || '' };
   } else {
@@ -115,7 +115,7 @@ window.addEventListener('popstate', () => { fromUrl(); act(Promise.resolve()); }
 function usersQuery() {
   const u = state.users, filter = {};
   for (const [k, v] of Object.entries(u.filter)) if (v) filter[k] = v;
-  return { filter, sort: u.sort, page: u.page, per_page: 10 };
+  return { filter, sort: u.sort, page: u.page, perPage: 10 };
 }
 async function loadUsers() {
   const r = await api('users', 'QUERY', usersQuery());
@@ -127,7 +127,7 @@ async function load() {
   const [{ data: me }, { data: tasks }] = await Promise.all([api('user'), api('tasks' + filter)]);
   state.me = me;
   state.tasks = tasks;
-  if (!me.admin && state.view !== 'tasks') { history.replaceState(null, '', '/app'); fromUrl(); }
+  if (!me.isAdmin && state.view !== 'tasks') { history.replaceState(null, '', '/app'); fromUrl(); }
   if (state.view === 'users') await loadUsers();
   if (state.view === 'user') state.user = (await api('users/' + state.userId)).data;
 }
@@ -172,9 +172,9 @@ function bar() {
   const nav = (id, href, text) => link(href, { class: 'nav-link', 'aria-current': current === id ? 'page' : null }, text);
   return h('header', { class: 'bar' }, h('div', { class: 'bar-in' },
     h('a', { class: 'brand', href: '/' }, 'LARAVEL SAKO', h('small', {}, 'ZAM-41')),
-    state.me.admin && h('nav', { class: 'nav' }, nav('tasks', tasksUrl(), 'Tasks'), nav('users', usersUrl(), 'Users')),
+    state.me.isAdmin && h('nav', { class: 'nav' }, nav('tasks', tasksUrl(), 'Tasks'), nav('users', usersUrl(), 'Users')),
     h('div', { class: 'who' },
-      h('b', {}, state.me.name), state.me.admin && h('span', { class: 'badge' }, 'admin'),
+      h('b', {}, state.me.name), state.me.isAdmin && h('span', { class: 'badge' }, 'admin'),
       h('button', { class: 'btn ghost small', onclick: passwordDialog }, 'Password'),
       h('button', { class: 'btn small', onclick: logout }, 'Sign out'))));
 }
@@ -246,7 +246,7 @@ function taskItem(t) {
       h('button', { class: 'btn ghost small', onclick: () => { state.editing = t.id; render(); } }, 'Edit'),
       del),
     t.description && h('p', { class: 'desc' }, t.description),
-    h('p', { class: 'meta' }, `added ${when(t.created_at)}` + (t.updated_at !== t.created_at ? ` · changed ${when(t.updated_at)}` : '')));
+    h('p', { class: 'meta' }, `added ${when(t.createdAt)}` + (t.updatedAt !== t.createdAt ? ` · changed ${when(t.updatedAt)}` : '')));
 }
 
 function usersView() {
@@ -278,29 +278,29 @@ function usersView() {
     h('div', { class: 'card table-wrap' }, h('table', { class: 'users' },
       h('thead', {},
         h('tr', {}, th('id', 'id', two), th('name', 'Name', two), th('email', 'Email', two), h('th'),
-          h('th', { colspan: 2, class: 'group' }, 'To do'), th('created_at', 'Created', two), h('th', two, 'Role')),
-        h('tr', {}, th('tasks_count', 'Tasks', { class: 'num' }), th('todo_count', 'cnt', { class: 'num' }), th('todo_minutes', 'time', { class: 'num' })),
+          h('th', { colspan: 2, class: 'group' }, 'To do'), th('createdAt', 'Created', two), h('th', two, 'Role')),
+        h('tr', {}, th('tasksCount', 'Tasks', { class: 'num' }), th('todoCount', 'cnt', { class: 'num' }), th('todoMinutes', 'time', { class: 'num' })),
         h('tr', { class: 'filters-row' }, h('td'), h('td', {}, filterInput('name')), h('td', {}, filterInput('email')), h('td'), h('td'), h('td'), h('td'), h('td'))),
       h('tbody', {}, u.rows.length ? u.rows.map(r => h('tr', { class: 'click', onclick: () => open(r) },
         h('td', { class: 'mono' }, r.id),
         cut(r.name, link('/app/users/' + r.id, { class: 'link', onclick: e => e.stopPropagation() }, r.name)),
         cut(r.email),
-        h('td', { class: 'mono num' }, r.tasks_count), h('td', { class: 'mono num' }, r.todo_count),
-        h('td', { class: 'mono num' }, r.todo_count ? duration(r.todo_minutes) : '—'),
-        h('td', { class: 'mono' }, whenLines(r.created_at)),
-        h('td', {}, r.admin_id != null ? h('span', { class: 'badge' }, 'admin') : h('span', { class: 'muted' }, '—'))))
+        h('td', { class: 'mono num' }, r.tasksCount), h('td', { class: 'mono num' }, r.todoCount),
+        h('td', { class: 'mono num' }, r.todoCount ? duration(r.todoMinutes) : '—'),
+        h('td', { class: 'mono' }, whenLines(r.createdAt)),
+        h('td', {}, r.isAdmin ? h('span', { class: 'badge' }, 'admin') : h('span', { class: 'muted' }, '—'))))
         : h('tr', {}, h('td', { colspan: 8, class: 'empty' }, 'Nobody matches the filters.'))))),
     m && h('div', { class: 'pager' },
-      h('button', { class: 'btn small', disabled: m.current_page <= 1, onclick: () => { u.page--; go(usersUrl()); } }, '← Previous'),
-      h('span', {}, `Page ${m.current_page} of ${m.last_page} · ${count(m.total, 'user')}`),
-      h('button', { class: 'btn small', disabled: m.current_page >= m.last_page, onclick: () => { u.page++; go(usersUrl()); } }, 'Next →')),
+      h('button', { class: 'btn small', disabled: m.currentPage <= 1, onclick: () => { u.page--; go(usersUrl()); } }, '← Previous'),
+      h('span', {}, `Page ${m.currentPage} of ${m.lastPage} · ${count(m.total, 'user')}`),
+      h('button', { class: 'btn small', disabled: m.currentPage >= m.lastPage, onclick: () => { u.page++; go(usersUrl()); } }, 'Next →')),
   ];
 }
 
 // The user page (admins), laid out like Jetstream's profile page:
 // section title and description on the left, a card with the form and a footer button on the right.
 function userView() {
-  const u = state.user, self = u.id === state.me.id, isAdmin = u.admin_id != null;
+  const u = state.user, self = u.id === state.me.id, isAdmin = u.isAdmin;
   const section = (title, desc, ...card) => h('section', { class: 'section' },
     h('div', { class: 'section-head' }, h('h2', {}, title), h('p', {}, desc)),
     h('div', { class: 'card section-card' }, ...card));
@@ -323,7 +323,7 @@ function userView() {
       h('label', {}, 'New password', h('input', { name: 'password', type: 'password', autocomplete: 'new-password' }))),
     foot(h('button', { class: 'btn' }, 'Set password')));
   const remove = () => confirmDialog(`Delete ${u.name}?`,
-    `Their ${count(u.tasks_count, 'task')} (deleted explicitly by UserController@destroy) and sessions (cascadeOnDelete) go with the account.`,
+    `Their ${count(u.tasksCount, 'task')} (deleted explicitly by UserController@destroy) and sessions (cascadeOnDelete) go with the account.`,
     'Delete account', async () => {
       await api('users/' + u.id, 'DELETE');
       if (self) { state.token = null; state.me = null; store.set('sako-token', null); render(); return; }
@@ -339,15 +339,15 @@ function userView() {
         h('p', { class: 'sub' }, u.email)),
       h('dl', { class: 'facts' },
         h('div', {}, h('dt', {}, 'id'), h('dd', {}, u.id)),
-        h('div', {}, h('dt', {}, 'tasks'), h('dd', {}, u.tasks_count)),
-        h('div', {}, h('dt', {}, 'member since'), h('dd', {}, when(u.created_at))),
-        h('div', {}, h('dt', {}, 'updated'), h('dd', {}, when(u.updated_at))))),
+        h('div', {}, h('dt', {}, 'tasks'), h('dd', {}, u.tasksCount)),
+        h('div', {}, h('dt', {}, 'member since'), h('dd', {}, when(u.createdAt))),
+        h('div', {}, h('dt', {}, 'updated'), h('dd', {}, when(u.updatedAt))))),
     section('Profile', 'Name and email address. The email must be unique (the unique rule, case-insensitive).', profile),
-    section('Role', 'Admins see the user list and can edit users. POST /api/admins or DELETE /api/admins/{id}.',
+    section('Role', 'Admins see the user list and can edit users. POST /api/admins {userId} or DELETE /api/admins/{userId}.',
       h('div', { class: 'card-body' },
         h('label', { class: 'switch' },
           h('input', { type: 'checkbox', checked: isAdmin, onchange: e => act(
-            e.target.checked ? api('admins', 'POST', { user_id: u.id }) : api('admins/' + u.admin_id, 'DELETE'),
+            e.target.checked ? api('admins', 'POST', { userId: u.id }) : api('admins/' + u.id, 'DELETE'),
             e.target.checked ? `${u.name} is now an admin` : `${u.name} is no longer an admin`) }),
           h('span', {}, 'Administrator')),
         self && h('p', { class: 'note' }, 'You cannot revoke your own role: the backend answers 422.'))),
@@ -355,8 +355,8 @@ function userView() {
     section('Delete account', 'DELETE /api/users/' + u.id + '. UserController@destroy deletes the tasks explicitly (their foreign key is restrictOnDelete), sessions are cascadeOnDelete, and the admin role blocks the delete.',
       h('div', { class: 'card-body' }, h('p', { class: 'note' }, isAdmin
         ? 'Revoke the admin role first: while they have it, the admins.user_id foreign key stops the delete.'
-        : u.tasks_count
-          ? `The account goes for good, together with ${count(u.tasks_count, 'task')} and its sessions.`
+        : u.tasksCount
+          ? `The account goes for good, together with ${count(u.tasksCount, 'task')} and its sessions.`
           : 'The account goes for good, together with its sessions. There are no tasks.')),
       foot(h('button', { class: 'btn danger-fill', onclick: remove, disabled: isAdmin }, 'Delete user'))),
   ];

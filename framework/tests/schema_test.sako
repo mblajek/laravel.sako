@@ -155,3 +155,54 @@ PISZ NA BEBEN OD IM+OB : B
 (B) = MLB(Z)
 ( )=ASM(3, B)
 WROC
+PODPROGRAM : ( )=TCK(X)
+CALKOWITE : X, TSK(), USR(), ADM(), CH, LN, EX, K, P, I, N, J, C, F, IM, OFF, A, B, ID, V, MVL()
+BLOK (99) : K
+K) KLUCZE: "USERID" "USER_ID" "USERID" (MALE I) "CREATEDAT" "TITLE" "UPDATEDAT" (DUZE T)
+TABLICA (41) : CH
+117 115 101 114 73 100   117 115 101 114 95 105 100   117 115 101 114 105 100
+99 114 101 97 116 101 100 65 116   116 105 116 108 101   117 112 100 97 116 101 100 65 84
+*
+TABLICA (5) : LN
+6 7 6 9 5 9
+*
+K) POLE TASK: USER_ID 4 (CAMEL I SNAKE), BEZ WIELKIEJ LITERY NIE, CREATED_AT 5, TITLE 1, ZLE NIE
+TABLICA (5) : EX
+4 4 0 5 1 0
+*
+GDY X = 0 : 90, INACZEJ 1
+90) TEKST
+request keys match fields in camelCase or snake_case, and a model can bind routes by a field
+WROC
+1) P = 0
+J = 0
+2) N = LN(J)
+*) C = CH(P+I)
+K(I) = C
+POWTORZ : I=0(1)N-1
+(V) = FLD(TSK(), *K, N)
+( )=ASM(EX(J), V)
+P = P + N
+J = J + 1
+GDY J > 5 : 3, INACZEJ 2
+K) KLUCZ TRASY ADMINA TO USER_ID (NAGLOWEK, POLE 3): WIERSZ ADMINS PO ID UZYTKOWNIKA
+3) V = MVL(ADM(), 3)
+( )=ASM(1, V)
+F = 2
+( )=SCH(USR(), F)
+( )=SCH(ADM(), F)
+IM = 7040
+( )=IMS(ADM(), IM)
+(OFF) = FOF(ADM(), 1)
+V = 7
+PISZ NA BEBEN OD IM+OFF : V
+(B, ID) = CRW(ADM(), IM)
+J = 1
+V = 7
+(A) = FBF(ADM(), J, V)
+( )=ASM(B, A)
+V = 8
+(A) = FBF(ADM(), J, V)
+( )=ASM(0, A)
+( )=WIM(IM)
+WROC
