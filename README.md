@@ -209,28 +209,30 @@ Being an admin is the application's business, not the framework's: the example h
 | 313–315 | migration error: character or rows needed (or the table number), row id or rows free, reason (1–5 column change, 6 table number outside 1–20) |
 | 317–320 | migrator: run this migration, mode, pending count, batch of this run |
 | 340+T, 360+T | table T exists, next id of table T (1 users, 2 sessions, 3+ application, 20 migrations) |
-| 512–1023 | request object (word 1: mask of the fields sent); zeroed after the request |
+| 512–1023 | request object, an object image (word 1: mask of the fields sent); zeroed after the request |
 | 1024–5119 | request bytes; zeroed after the request |
 | 5120 | plaintext password for `Hash::make` after validation; zeroed after the request |
 | 5632–5951 | query builder state: table, conditions (up to 8), field layout (up to 40), filter texts (up to 4) |
 | 5952–6079 | rate limiter: 32 keys (user, guest IP, 5000000+id for login attempts), counter, window start |
 | 6080–6143 | console: current namespace while listing |
 | 6144–7039 | eager loading: `hasOne` per pool row |
-| 7040–7935 | free (was `withCount`, now computed fields in the rows) |
+| 5200–5619 | row format v2: where each table's fields sit in its rows (a position map per table, written by `migrate`) |
+| 7040–7551 | a second object image (updates, sessions, migrations) |
+| 7552–7935 | free |
 | 7936–8103 | foreign keys of the tables (refreshed on every `migrate`) |
 | 8104–8191 | test counters (`./application-dev` only) |
 | 8192–65535 | pool of 896 rows × 64 words shared by all tables |
 
-An object, logically: `[table, mask, field 0 (id), field 1, …]`; CALKOWITE takes 1 word, ULAMKOWE 2, a password 7, TEKST 1 + its length (one code point per word), BAJTY 1 + length/3.
+An object image (the request object at 512, a second one at 7040) has fixed offsets: `[table, mask, field 0 (id), field 1, …]`; CALKOWITE takes 1 word, ULAMKOWE 2, a password hash 7, TEKST 1 + its length (one code point per word), BAJTY 1 + length/3. In the pool an object is a v2 row, `[id, directory, data]`, packed from an image by `PACK_OBJECT` and unpacked by `UNPACK_OBJECT`. The directory holds where each field starts, in physical order (2-word fields first, then 1-word fields, then text, bytes and hashes), plus the end of the object. A field's length is the next entry minus its own, and a zero length is null, so a text takes exactly its length and an empty one nothing. A single field is read without walking the model (`ROW_FIELD`): where each table's fields sit in the directory is a map on the drum (5200–5619) that `migrate` writes. Drums from before the v2 format are converted by the migration `2026_12_08_000000_upgrade_rows_to_v2` (and the migrations table by the migrator itself); until then HTTP requests get 503 with "Run ./sakosan migrate".
 
-A pool row: word 0 is `T` (head of an object of table T), `-T` (continuation) or 0 (free); word 63 is the address of the next row. The head carries logical words 0–62, each continuation the next 62. `LAD(A, OFF)` turns a logical offset into an address along the chain. `LAW` does the same for writing and appends the first free row when the chain ends. `ORD`/`OWR` read and write longer fields. Numbers and passwords never cross a row boundary (`FOF` aligns them), text does. Rows are added only for what is written: a short task takes 1 row, a 100-character description 3 rows, a full 400-character one 8.
+A pool row: word 0 is `T` (head of an object of table T), `-T` (continuation) or 0 (free); word 63 is the address of the next row. Every row of a chain, the head too, carries 62 words of the object (its words 1–62), so offset L lies in row L/62 of the chain, word 1 + L mod 62 (`LAD`; `LAW` for writing appends the first free row when the chain ends). 2-word numbers start at even offsets and never cross a row boundary; text and hashes do. Rows are added only for what is written: a user takes 1 row (33 words for Ada), a task without a description 1, a 400-character description 7.
 
-Why 64 words and not 32 or 16: a user (51 words with its computed task counters) and a task (44 + its description) fill a 64-word row anyway, and with smaller rows they take the same space or more, because every row spends 2 words on its table mark and the link. Only small objects would shrink (a session is 11 words, an admin role 4), which on the example data saves 8% with 32-word rows and 20% with 16-word ones. In exchange every `find`, which scans the whole pool, would go through 2× or 4× more rows, and the per-row eager loading tables would not fit below 8192.
+Why 64 words and not 32 or 16: a user (33 words) and a short task (about 25) take one 64-word row; with smaller rows they would take 2–4, because every row spends 2 words on its table mark and the link. Only small objects (sessions, admin roles) would gain. In exchange every `find`, which scans the whole pool, would go through 2× or 4× more rows, and the per-row eager loading tables would not fit below 8192.
 
 ```
 rows (no, type, next): (0, 1, -)                    Ada: the whole user in one row (email in bytes)
                        (3, 3, -)                    a task without a description
-                       (4, 3, 5) (5, -3, 6) … (11, -3, -)   a 400-character description
+                       (4, 3, 5) (5, -3, 6) … (10, -3, -)   a 400-character description
 ```
 
 ## Directories
@@ -296,7 +298,7 @@ SAKO tells subroutines apart by their first 3 characters and variables by their 
 
 ## Next
 
-- The ZAM-41 compiler (`sako -k`, sako.rs) takes the whole program: chapters overlap in memory [G 215–216], and each fits in 856–32 768 (the tightest, users, has 7 109 words to spare). `make test SAKO="sako -k"` passes, and the compiled `./application` answers a sequence of requests and commands with output and drum identical to the interpreter. Calls of formal functions go through `MODEL_VALUE` and `GATE_VALUE`, because every such call compiles into a branch for every function passed by name in the chapter, and the main program has no blocks, because the compiler reserves those in every chapter. Subroutine blocks are static and add up, so routines that never run at the same time share one: one request buffer for HTTP and the console, a key and a value in one block in the JSON parser, bytes unpacked straight into the caller's block. Next: a typical ZAM-41 left a program 856–15 872 (`PAO : 15872`); 5 of the 10 chapters fit that today (0, migrate and three test chapters).
+- The ZAM-41 compiler (`sako -k`, sako.rs) takes the whole program: chapters overlap in memory [G 215–216], and each fits in 856–32 768 (the tightest, users, has 6 766 words to spare). `make test SAKO="sako -k"` passes, and the compiled `./application` answers a sequence of requests and commands with output and drum identical to the interpreter. Calls of formal functions go through `MODEL_VALUE` and `GATE_VALUE`, because every such call compiles into a branch for every function passed by name in the chapter, and the main program has no blocks, because the compiler reserves those in every chapter. Subroutine blocks are static and add up, so routines that never run at the same time share one: one request buffer for HTTP and the console, a key and a value in one block in the JSON parser, bytes unpacked straight into the caller's block. Next: a typical ZAM-41 left a program 856–15 872 (`PAO : 15872`); 5 of the 10 chapters fit that today (0, migrate and three test chapters).
 - Token expiry.
 - Replacing `od`/`awk` with `mod_sed` in Apache.
 - `sakosan route:cache`: a SAKO → SAKO route compiler.

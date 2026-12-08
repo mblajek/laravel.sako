@@ -3,28 +3,26 @@ K) TESTY: WIERSZE NA BEBNIE, QUERY BUILDER I KLUCZE OBCE
 K) KAZDY TEST ZAKLADA SWOJE TABELE OD NOWA (SCHEMA_CREATE Z F=2, PO CICHU)
 K) ================================================================
 PODPROGRAM : ( )=TAU(X)
-CALKOWITE : X, USR(), A1, I1, A2, I2, A3, I3, T, MSK, F
+CALKOWITE : X, USR(), A1, I1, A2, I2, A3, I3, F, IM
 GDY X = 0 : 90, INACZEJ 1
 90) TEKST
 freed rows are reused but ids keep growing
 WROC
 1) F = 2
 ( )=SCH(USR(), F)
-T = 1
-MSK = 1
-(A1, I1) = NEW(USR())
-PISZ NA BEBEN OD A1 : T, MSK, I1
-(A2, I2) = NEW(USR())
-PISZ NA BEBEN OD A2 : T, MSK, I2
+IM = 7040
+( )=IMS(USR(), IM)
+(A1, I1) = CRW(USR(), IM)
+(A2, I2) = CRW(USR(), IM)
 ( )=ASM(1, I1)
 ( )=ASM(2, I2)
 ( )=FRE(A1)
-(A3, I3) = NEW(USR())
+(A3, I3) = CRW(USR(), IM)
 ( )=ASM(3, I3)
 ( )=ASM(A1, A3)
 WROC
 PODPROGRAM : ( )=TQB(X)
-CALKOWITE : X, USR(), A, ID, T, MSK, F, I, L, N, TOT, GT, DESC, Z
+CALKOWITE : X, USR(), A, ID, F, I, L, N, TOT, GT, DESC, Z, IM
 BLOK (127) : L
 GDY X = 0 : 90, INACZEJ 1
 90) TEKST
@@ -32,10 +30,9 @@ where and orderBy filter and sort rows, total counts matches
 WROC
 1) F = 2
 ( )=SCH(USR(), F)
-T = 1
-MSK = 1
-*) (A, ID) = NEW(USR())
-PISZ NA BEBEN OD A : T, MSK, ID
+IM = 7040
+( )=IMS(USR(), IM)
+*) (A, ID) = CRW(USR(), IM)
 POWTORZ : I=1(1)3
 ( )=DBQ(USR())
 GT = 4
@@ -46,13 +43,13 @@ DESC = 2
 ( )=DBO(Z, DESC)
 (*L, N) = DBG(Z, 127)
 ( )=ASM(2, N)
-CZYTAJ Z BEBNA OD L(0)+2 : ID
+CZYTAJ Z BEBNA OD L(0)+1 : ID
 ( )=ASM(3, ID)
 CZYTAJ Z BEBNA OD 5637 : TOT
 ( )=ASM(2, TOT)
 WROC
 PODPROGRAM : ( )=TCD(X)
-CALKOWITE : X, USR(), SES(), A, ID, B, SID, T, MSK, F, OFF, C, U
+CALKOWITE : X, USR(), SES(), A, ID, B, SID, T, F, OFF, C, U, IM
 GDY X = 0 : 90, INACZEJ 1
 90) TEKST
 deleting a user cascades to rows with a foreign key
@@ -60,13 +57,14 @@ WROC
 1) F = 2
 ( )=SCH(USR(), F)
 ( )=SCH(SES(), F)
-MSK = 1
-T = 1
-(A, ID) = NEW(USR())
-PISZ NA BEBEN OD A : T, MSK, ID
+IM = 7040
+( )=IMS(USR(), IM)
+(A, ID) = CRW(USR(), IM)
 T = 2
-(B, SID) = NEW(SES())
-PISZ NA BEBEN OD B : T, MSK, SID, ID
+( )=IMS(SES(), IM)
+(OFF) = FOF(SES(), 1)
+PISZ NA BEBEN OD IM+OFF : ID
+(B, SID) = CRW(SES(), IM)
 (C) = FNR(T, SID)
 ( )=ASM(B, C)
 U = 0
@@ -135,7 +133,7 @@ CBK() = SCM(*H, *P, K)
 WROC
 PODPROGRAM : ( )=TDC(X)
 CALKOWITE : X, CRT(), CCD(), CLE(), CBK()
-CALKOWITE : F, T, MSK, RA, RI, CA, CI, LA, LI, BA, BI, R, A, Z
+CALKOWITE : F, RA, RI, CA, CI, LA, LI, BA, BI, R, A, Z, IM, OFF
 GDY X = 0 : 90, INACZEJ 1
 90) TEKST
 delete cascades through every level, a restrict key at any level blocks all of it
@@ -145,20 +143,22 @@ WROC
 ( )=SCH(CCD(), F)
 ( )=SCH(CLE(), F)
 ( )=SCH(CBK(), F)
-MSK = 3
 Z = 0
-T = 16
-(RA, RI) = NEW(CRT())
-PISZ NA BEBEN OD RA : T, MSK, RI, Z
-T = 17
-(CA, CI) = NEW(CCD())
-PISZ NA BEBEN OD CA : T, MSK, CI, RI
-T = 18
-(LA, LI) = NEW(CLE())
-PISZ NA BEBEN OD LA : T, MSK, LI, CI
-T = 19
-(BA, BI) = NEW(CBK())
-PISZ NA BEBEN OD BA : T, MSK, BI, CI
+IM = 7040
+( )=IMS(CRT(), IM)
+(RA, RI) = CRW(CRT(), IM)
+( )=IMS(CCD(), IM)
+(OFF) = FOF(CCD(), 1)
+PISZ NA BEBEN OD IM+OFF : RI
+(CA, CI) = CRW(CCD(), IM)
+( )=IMS(CLE(), IM)
+(OFF) = FOF(CLE(), 1)
+PISZ NA BEBEN OD IM+OFF : CI
+(LA, LI) = CRW(CLE(), IM)
+( )=IMS(CBK(), IM)
+(OFF) = FOF(CBK(), 1)
+PISZ NA BEBEN OD IM+OFF : CI
+(BA, BI) = CRW(CBK(), IM)
 K) BLOKADA NA DRUGIM POZIOMIE: KORZEN NIE ZNIKA, A Z NIM NIC
 (R) = DOB(RA, Z)
 ( )=ASM(1, R)

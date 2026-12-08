@@ -202,26 +202,28 @@ Bycie adminem to sprawa aplikacji, nie frameworka: przykład ma tabelę `admins`
 | 5632–5951 | stan query buildera: tabela, warunki (do 8), układ pól (do 40), teksty do filtrów (do 4) |
 | 5952–6079 | rate limiter: 32 klucze (użytkownik, IP gościa, 5000000+id dla prób logowania), licznik, początek okna |
 | 6144–7039 | eager loading: `hasOne` dla każdego wiersza puli |
-| 7040–7935 | wolne (był `withCount`, teraz pola wyliczane w wierszach) |
+| 5200–5619 | format wiersza v2: gdzie w wierszach tabeli leżą jej pola (mapa pozycji każdej tabeli, pisze ją `migrate`) |
+| 7040–7551 | drugi obraz obiektu (zmiana obiektu, sesje, migracje) |
+| 7552–7935 | wolne |
 | 7936–8103 | klucze obce tabel (odświeżane przy każdym `migrate`) |
 | 8104–8191 | liczniki testów (tylko `./application-dev`) |
-| 512–1023 | obiekt z żądania (słowo 1: maska przysłanych pól); zerowany po żądaniu |
+| 512–1023 | obiekt z żądania, obraz obiektu (słowo 1: maska przysłanych pól); zerowany po żądaniu |
 | 1024–5119 | bajty żądania; zerowane po żądaniu |
 | 6080–6143 | konsola: bieżąca przestrzeń nazw przy liście komend |
 | 7, 8 | zawsze 0 (odczyt pola z wiersza, którego jeszcze nie ma) |
 | 340+T, 360+T | tabela T istnieje, następne id tabeli T (1 users, 2 sessions, 3+ aplikacja, 20 migrations) |
 | 8192–65535 | pula 896 wierszy po 64 słowa, wspólna dla wszystkich tabel |
 
-Obiekt logicznie: `[tabela, maska, pole 0 (id), pole 1, …]`, CALKOWITE 1 słowo, ULAMKOWE 2, HASŁO 7, TEKST 1 + długość (znak na słowo), BAJTY 1 + długość/3.
+Obraz obiektu (obiekt z żądania pod 512, drugi pod 7040) ma stałe przesunięcia: `[tabela, maska, pole 0 (id), pole 1, …]`, CALKOWITE 1 słowo, ULAMKOWE 2, hash hasła 7, TEKST 1 + długość (znak na słowo), BAJTY 1 + długość/3. W puli obiekt to wiersz v2, `[id, katalog, dane]`: z obrazu pakuje go `PACK_OBJECT`, a rozpakowuje `UNPACK_OBJECT`. Katalog mówi, gdzie zaczyna się każde pole, w kolejności fizycznej (najpierw pola 2-słowowe, potem 1-słowowe, potem tekst, bajty i hashe), i gdzie kończy się obiekt. Długość pola to następny wpis minus jego własny, a długość 0 to null, więc tekst zajmuje dokładnie swoją długość, a pusty nic. Jedno pole czyta się bez przechodzenia po modelu (`ROW_FIELD`): to, gdzie w katalogu leżą pola każdej tabeli, mówi mapa na bębnie (5200–5619), którą pisze `migrate`. Bębny sprzed formatu v2 przekształca migracja `2026_12_08_000000_upgrade_rows_to_v2` (a tabelę migracji sam migrator); do tego czasu żądania HTTP dostają 503 z „Run ./sakosan migrate”.
 
-Wiersz puli: słowo 0 to `T` (głowa obiektu tabeli T), `-T` (kontynuacja) albo 0 (wolny), słowo 63 to adres następnego wiersza. Głowa niesie słowa logiczne 0–62, a każda kontynuacja kolejne 62. `LAD(A, OFF)` zamienia przesunięcie logiczne na adres po łańcuchu. `LAW` robi to samo przy zapisie i dokłada pierwszy wolny wiersz, gdy łańcuch się kończy. `ORD`/`OWR` czytają i piszą dłuższe pola. Liczby i hasła nie przecinają granicy wiersza (`FOF` je wyrównuje), tekst tak. Wiersze dochodzą tylko pod to, co zapisane: krótkie zadanie zajmuje 1 wiersz, opis na 100 znaków 3 wiersze, pełne 400 znaków 8.
+Wiersz puli: słowo 0 to `T` (głowa obiektu tabeli T), `-T` (kontynuacja) albo 0 (wolny), słowo 63 to adres następnego wiersza. Każdy wiersz łańcucha, także głowa, niesie 62 słowa obiektu (swoje słowa 1–62), więc przesunięcie L leży w wierszu L/62 łańcucha, w słowie 1 + L mod 62 (`LAD`; `LAW` przy zapisie dokłada pierwszy wolny wiersz, gdy łańcuch się kończy). Liczby 2-słowowe zaczynają się od parzystego przesunięcia i nie przecinają granicy wiersza; tekst i hashe tak. Wiersze dochodzą tylko pod to, co zapisane: użytkownik zajmuje 1 wiersz (Ada 33 słowa), zadanie bez opisu 1, opis na 400 znaków 7.
 
-Dlaczego 64 słowa, a nie 32 czy 16: użytkownik (51 słów z wyliczanymi licznikami zadań) i zadanie (44 + opis) i tak wypełniają wiersz z 64 słów, a w mniejszych wierszach zajmują tyle samo albo więcej, bo każdy wiersz wydaje 2 słowa na znacznik tabeli i dowiązanie. Zmalałyby tylko małe obiekty (sesja ma 11 słów, rola admina 4): na danych przykładu to 8% oszczędności przy 32 słowach i 20% przy 16. Za to każdy `find`, który przegląda całą pulę, szedłby przez 2× albo 4× więcej wierszy, a tablice eager loadingu na każdy wiersz puli nie zmieściłyby się poniżej 8192.
+Dlaczego 64 słowa, a nie 32 czy 16: użytkownik (33 słowa) i krótkie zadanie (około 25) mieszczą się w jednym wierszu z 64 słów; w mniejszych zajmowałyby 2–4, bo każdy wiersz wydaje 2 słowa na znacznik tabeli i dowiązanie. Zyskałyby tylko małe obiekty (sesje, role admina). Za to każdy `find`, który przegląda całą pulę, szedłby przez 2× albo 4× więcej wierszy, a tablice eager loadingu na każdy wiersz puli nie zmieściłyby się poniżej 8192.
 
 ```
 wiersze (nr, typ, następny): (0, 1, -)                    Ada: cały użytkownik w jednym wierszu (e-mail w bajtach)
                              (3, 3, -)                    zadanie bez opisu
-                             (4, 3, 5) (5, -3, 6) … (11, -3, -)   opis 400 znaków
+                             (4, 3, 5) (5, -3, 6) … (10, -3, -)   opis 400 znaków
 ```
 
 ## Katalogi
@@ -287,7 +289,7 @@ SAKO rozróżnia podprogramy po pierwszych 3 znakach nazwy, a zmienne po 4. To c
 
 ## Dalej
 
-- Kompilator ZAM-41 (`sako -k`, sako.rs) przyjmuje cały program: rozdziały nakładają się w pamięci [G 215–216], a każdy mieści się w 856–32 768 (najciaśniej użytkownicy, 7 109 słów zapasu). `make test SAKO="sako -k"` przechodzi, a skompilowane `./application` odpowiada na ciąg żądań i komend z wydrukiem i bębnem identycznym jak w interpreterze. Wywołania funkcji formalnych idą przez `MODEL_VALUE` i `GATE_VALUE`, bo każde takie wywołanie kompiluje się w gałąź na każdą funkcję przekazywaną w rozdziale przez nazwę, a program główny nie ma bloków, bo kompilator rezerwuje je w każdym rozdziale. Bloki podprogramów są statyczne i się sumują, więc podprogramy, które nigdy nie działają naraz, dzielą jeden: jeden bufor żądania dla HTTP i konsoli, klucz i wartość w jednym bloku parsera JSON, bajty rozpakowywane od razu do bloku wołającego. Dalej: typowy ZAM-41 zostawiał programowi 856–15 872 (`PAO : 15872`); dziś mieści się tak 5 z 10 rozdziałów (0, migracje i trzy rozdziały testów).
+- Kompilator ZAM-41 (`sako -k`, sako.rs) przyjmuje cały program: rozdziały nakładają się w pamięci [G 215–216], a każdy mieści się w 856–32 768 (najciaśniej użytkownicy, 6 766 słów zapasu). `make test SAKO="sako -k"` przechodzi, a skompilowane `./application` odpowiada na ciąg żądań i komend z wydrukiem i bębnem identycznym jak w interpreterze. Wywołania funkcji formalnych idą przez `MODEL_VALUE` i `GATE_VALUE`, bo każde takie wywołanie kompiluje się w gałąź na każdą funkcję przekazywaną w rozdziale przez nazwę, a program główny nie ma bloków, bo kompilator rezerwuje je w każdym rozdziale. Bloki podprogramów są statyczne i się sumują, więc podprogramy, które nigdy nie działają naraz, dzielą jeden: jeden bufor żądania dla HTTP i konsoli, klucz i wartość w jednym bloku parsera JSON, bajty rozpakowywane od razu do bloku wołającego. Dalej: typowy ZAM-41 zostawiał programowi 856–15 872 (`PAO : 15872`); dziś mieści się tak 5 z 10 rozdziałów (0, migracje i trzy rozdziały testów).
 - Wygasanie tokenów.
 - Zamiana `od`/`awk` na `mod_sed` w Apache.
 - `sakosan route:cache`: kompilator tras SAKO → SAKO.
