@@ -29,7 +29,7 @@ curl -X POST localhost:7683/api/tasks -d '{"title":"Laravel port – ZAM-41","mi
 - `./sakosan down` / `up` (503 `Service Unavailable` for every request) and `./sakosan about`.
 
 **Models, validation, database**
-- Validation from the model description (type, length, required, min, max): `422 {"message":"The minutes field must not be greater than 1440.","errors":{"minutes":[...]}}`. A bool accepts `true`, `false`, `1` and `0` (`The done field must be true or false.`). A decimal takes a number or a string with at most 2 places (`The price field must have 0-2 decimal places.`), a date only `"YYYY-MM-DD"` that exists (`The due on field must be a valid date.`).
+- Validation from the model description (type, length, required, nullable, min, max), every field at once, as in Laravel: `422 {"message":"The title field is required. (and 2 more errors)","errors":{"title":["The title field is required."],"done":["The done field must be true or false."],"minutes":["The minutes field must be an integer."]}}`, one message per field (its first failing rule). An empty string is null (`ConvertEmptyStringsToNull`). A nullable column takes null (and is null when missing on create); any other column answers null with `is required.` if it is required, otherwise with its type rule (`must be an integer.`). Null takes no room in any type. A bool accepts `true`, `false`, `1` and `0` (`The done field must be true or false.`). A decimal takes a number or a string with at most 2 places (`The price field must have 0-2 decimal places.`), a date only `"YYYY-MM-DD"` that exists (`The due on field must be a valid date.`).
 - `unique` (e.g. email, `The email has already been taken.`, case-insensitive like a `*_ci` collation) and the integer range (`must be between …`).
 - `$fillable`: a column in the field description (0 guarded, i.e. ignored; 1 fillable; 2 only on create, then `The password field is prohibited.`; 3 computed by `withCount`/`withSum`, guarded too).
 - Foreign keys: the second dimension of an integer field is the parent table. `W=1` is `foreignId()->constrained()->restrictOnDelete()`, `W=-1` is `cascadeOnDelete()`. This also gives the `exists` rule (`The selected user id is invalid.`). Deleting a parent that a restrict key points to fails like SQLite: `500 SQLSTATE[23000]: Integrity constraint violation: 19 FOREIGN KEY constraint failed (…delete from "users" where "id" = 9)`. Cascades go any number of levels deep (a child's own cascade children go too), and a restrict key anywhere in that tree blocks the whole delete, so nothing is deleted halfway. In the example, sessions cascade; `UserController@destroy` deletes the tasks with the user (`$user->tasks()->delete()`), unless something else, such as the admin role, restricts it.
@@ -117,7 +117,7 @@ KONIEC
 | 10, 11… | length and letters (ASCII) of the API name |
 | 100(J+1) | type of field J: 1 CALKOWITE (integer), 2 ULAMKOWE (float), 3 TEKST (UTF-24 text), 4 password (hashed, hidden), 5 timestamp (day and 1/64 s tick), 6 BAJTY (bytes 0–255), 7 bool (`true`/`false`, one bit in the row), 8 date (a day since 1970, `"2026-12-24"` in JSON as with the `date:Y-m-d` cast), 9 decimal (exact hundredths in the 2-word float, up to ±2 748 779 069.43, `"12.34"` in JSON as with the `decimal:2` cast) |
 | +1, +2 | text length, second dimension (password: cost; timestamp: 1 on create, 2 also on update; integer: parent table, i.e. a foreign key, negative for cascade) |
-| +3 | rules: 1 required (missing on POST/PUT or empty text → 422), 2 unique, 3 both |
+| +3 | rules, added up: 1 required (missing on POST/PUT, null or empty text → 422), 2 unique, 4 nullable (`tasks.description`) |
 | +4, +5 / +6, +7 | has min, min / has max, max (for text, min is the length) |
 | +8 | fillable: 0 guarded (ignored), 1 yes, 2 only on POST (otherwise 422 prohibited), 3 computed (`withCount`/`withSum`; guarded, in JSON only once computed) |
 | +10, +11… | length and letters of the field name |
@@ -199,7 +199,6 @@ Being an admin is the application's business, not the framework's: the example h
 | 10–14 | method, handled, id, resource matched (405), mode |
 | 15–19 | rate limit (remaining, limit, `Retry-After`), response status for the log, QUERY method flag |
 | 20–61 | resource name from the URI |
-| 78, 79 | computed fields filled in this request (`withCount`/`withSum`): table and field mask |
 | 80, 82 | start and end of the body |
 | 84, 86 | query string: start and end in the request bytes |
 | 88, 90 | time from the operator (seconds since 1970 with the fraction, a float; fields keep a day and a tick), hash of the client's IP address |
@@ -210,7 +209,8 @@ Being an admin is the application's business, not the framework's: the example h
 | 313–315 | migration error: character or rows needed (or the table number), row id or rows free, reason (1–5, 7 and 8 column change, 6 table number outside 1–20) |
 | 317–320 | migrator: run this migration, mode, pending count, batch of this run |
 | 340+T, 360+T | table T exists, next id of table T (1 users, 2 sessions, 3+ application, 20 migrations) |
-| 512–1023 | request object, an object image (word 1: mask of the fields sent); zeroed after the request |
+| 400–463 | status word of each field of the request object: 1 sent, 2 null, 4 × (validation error − 4220) |
+| 512–1023 | request object, an object image; zeroed after the request |
 | 1024–5119 | request bytes; zeroed after the request |
 | 5120 | plaintext password for `Hash::make` after validation; zeroed after the request |
 | 5632–5951 | query builder state: table, conditions (up to 8), field layout (up to 40), filter texts (up to 4) |
@@ -219,12 +219,14 @@ Being an admin is the application's business, not the framework's: the example h
 | 6144–7039 | eager loading: `hasOne` per pool row |
 | 5200–5619 | row format v2: the row version and where each table's fields sit in its rows (a position map per table, written by `migrate`) |
 | 7040–7551 | a second object image (updates, sessions, migrations) |
-| 7552–7935 | free |
+| 7552–7615 | status word of each field of the second object image (2: null) |
+| 7616–7679 | computed fields filled in this request (`withCount`/`withSum`): word J holds the table whose field J was computed |
+| 7680–7935 | free |
 | 7936–8103 | foreign keys of the tables (refreshed on every `migrate`) |
 | 8104–8191 | test counters (`./application-dev` only) |
 | 8192–65535 | pool of 896 rows × 64 words shared by all tables |
 
-An object image (the request object at 512, a second one at 7040) has fixed offsets: `[table, mask, field 0 (id), field 1, …]`; CALKOWITE takes 1 word, ULAMKOWE 2, a timestamp 2 (day, tick), a bool 1 (0 or 1), a date 1, a decimal 2 (hundredths), a password hash 7, TEKST 1 + its length (one code point per word), BAJTY 1 + length/3. In the pool an object is a v2 row, `[id, directory, data]`, packed from an image by `PACK_OBJECT` and unpacked by `UNPACK_OBJECT`. The directory holds where each field starts, in physical order (2-word fields first, then 1-word fields, then one word with all the bools, then text, bytes and hashes), plus the end of the object. A bool is a bit of that word: its entry points at the word and its top byte is the bit number. A field's length is the next entry minus its own, and a zero length is null, so a text takes exactly its length and an empty one nothing. A single field is read without walking the model (`ROW_FIELD`): where each table's fields sit in the directory is a map on the drum (5200–5619) that `migrate` writes. Drums from before the v2 format are converted by the migration `2026_12_08_000000_upgrade_rows_to_v2` (and the migrations table by the migrator itself), and rows of the first v2 version (times as float seconds) by `2026_12_08_100000_upgrade_rows_to_v2_1`; until then HTTP requests get 503 with "Run ./sakosan migrate".
+An object image (the request object at 512, a second one at 7040) has fixed offsets: `[table, (unused), field 0 (id), field 1, …]`, and what a field's value means (sent, null) is in the image's status words (one word per field instead of 2^J masks, which stopped at 23 fields; a model can now have up to 40, the query builder's field layout); CALKOWITE takes 1 word, ULAMKOWE 2, a timestamp 2 (day, tick), a bool 1 (0 or 1), a date 1, a decimal 2 (hundredths), a password hash 7, TEKST 1 + its length (one code point per word), BAJTY 1 + length/3. In the pool an object is a v2 row, `[id, directory, data]`, packed from an image by `PACK_OBJECT` and unpacked by `UNPACK_OBJECT`. The directory holds where each field starts, in physical order (2-word fields first, then 1-word fields, then one word with all the bools, then text, bytes and hashes), plus the end of the object. A bool is a bit of that word: its entry points at the word and its top byte is the bit number. A field's length is the next entry minus its own, and a zero length is null, so a text takes exactly its length and an empty one nothing. A single field is read without walking the model (`ROW_FIELD`): where each table's fields sit in the directory is a map on the drum (5200–5619) that `migrate` writes. Drums from before the v2 format are converted by the migration `2026_12_08_000000_upgrade_rows_to_v2` (and the migrations table by the migrator itself), and rows of the first v2 version (times as float seconds) by `2026_12_08_100000_upgrade_rows_to_v2_1`; until then HTTP requests get 503 with "Run ./sakosan migrate".
 
 A pool row: word 0 is `T` (head of an object of table T), `-T` (continuation) or 0 (free); word 63 is the address of the next row. Every row of a chain, the head too, carries 62 words of the object (its words 1–62), so offset L lies in row L/62 of the chain, word 1 + L mod 62 (`LAD`; `LAW` for writing appends the first free row when the chain ends). 2-word numbers start at even offsets and never cross a row boundary; text and hashes do. Rows are added only for what is written: a user takes 1 row (32 words for Ada), a task without a description 1, a 400-character description 7.
 

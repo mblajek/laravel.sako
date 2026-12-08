@@ -20,7 +20,7 @@ curl -X POST localhost:7683/api/tasks -d '{"title":"Port Laravela – ZAM-41","m
 - `GET /api/tasks`, `GET /api/tasks/{id}`, `POST`, `PATCH` (tylko przysłane pola), `PUT`, `DELETE`.
 - Route model binding: `/api/tasks/77` → `404 {"message":"No query results for model [App\\Models\\Task] 77"}`. Gość dostaje 401 jeszcze przed szukaniem obiektu (middleware `auth` przed `SubstituteBindings`), więc nie da się sprawdzić, które id istnieją.
 - 404 i 405 z komunikatami jak w Laravelu (POST na `/api/tasks/12` to 405, bo store nie ma `{id}`), `400 Malformed JSON.`
-- Walidacja z opisu modelu (typ, długość, wymagane, min, max): `422 {"message":"The minutes field must not be greater than 1440.","errors":{"minutes":[...]}}`. Bool przyjmuje `true`, `false`, `1` i `0` (`The done field must be true or false.`). Decimal przyjmuje liczbę albo napis z najwyżej 2 miejscami po przecinku (`The price field must have 0-2 decimal places.`), data tylko istniejące `"RRRR-MM-DD"` (`The due on field must be a valid date.`).
+- Walidacja z opisu modelu (typ, długość, wymagane, nullable, min, max), wszystkie pola naraz, jak w Laravelu: `422 {"message":"The title field is required. (and 2 more errors)","errors":{"title":["The title field is required."],"done":["The done field must be true or false."],"minutes":["The minutes field must be an integer."]}}`, po jednym komunikacie na pole (pierwsza niespełniona reguła). Pusty napis to null (`ConvertEmptyStringsToNull`). Kolumna nullable przyjmuje null (i jest null, gdy przy tworzeniu jej nie ma); każda inna odpowiada na null `is required.`, gdy jest wymagana, a inaczej regułą swojego typu (`must be an integer.`). Null nie zajmuje miejsca w żadnym typie. Bool przyjmuje `true`, `false`, `1` i `0` (`The done field must be true or false.`). Decimal przyjmuje liczbę albo napis z najwyżej 2 miejscami po przecinku (`The price field must have 0-2 decimal places.`), data tylko istniejące `"RRRR-MM-DD"` (`The due on field must be a valid date.`).
 - Jedna linia na endpoint, z bramką uprawnień (`PUB`, `ATH`, `SLF`, w przykładzie `TOW`, `ISA`, `UPL`) → 401 `Unauthenticated.` / 403 `This action is unauthorized.`
 - Query builder `DBQ`/`DBW`/`DBO`/`DBG`, eager loading (`with('admin')` jednym przeglądem bębna na stronę) i `withCount('tasks')`, także z `where`, oraz `withSum` (zadania do zrobienia i ich minuty). Ich wyniki to pola wyliczane modelu (`FILL=3`, po słowie): zanim zapytanie ruszy, dostają je wszystkie wiersze w jednym przeglądzie dzieci, więc sortują się i filtrują jak każde pole (`?sort=-todo_minutes`) i nie potrzebują listy w pamięci. JSON pokazuje je tylko w żądaniu, które je wyliczyło, tak jak w Laravelu `tasks_count` jest dopiero po `withCount`.
 - Klucze obce: drugi wymiar pola całkowitego to numer tabeli rodzica. `W=1` to `foreignId()->constrained()->restrictOnDelete()`, a `W=-1` to `cascadeOnDelete()`. Daje to regułę `exists` (`The selected user id is invalid.`). `DELETE` rodzica, na którego wskazuje klucz z restrict, kończy się błędem jak z SQLite: `500 SQLSTATE[23000]: Integrity constraint violation: 19 FOREIGN KEY constraint failed (…delete from "users" where "id" = 9)`. Kaskada idzie na dowolną głębokość (dzieci dziecka też znikają), a klucz z restrict gdziekolwiek w tym drzewie blokuje całe usunięcie, więc nic nie znika do połowy. W przykładzie sesje mają cascade; zadania usuwa razem z kontem `UserController@destroy` (`$user->tasks()->delete()`), a admina restrict nie pozwala usunąć, dopóki ma rolę.
@@ -108,7 +108,7 @@ KONIEC
 | 10, 11… | długość i litery (ASCII) nazwy w API |
 | 100(J+1) | typ pola J: 1 CALKOWITE, 2 ULAMKOWE, 3 TEKST (UTF-24), 4 HASŁO (hashed, hidden), 5 CZAS (dzień i tick 1/64 s), 6 BAJTY (0–255), 7 BOOL (`true`/`false`, jeden bit w wierszu), 8 DATA (dzień od 1970, w JSON `"2026-12-24"` jak z castem `date:Y-m-d`), 9 DECIMAL (dokładne setne w 2-słowowej liczbie ułamkowej, do ±2 748 779 069,43, w JSON `"12.34"` jak z castem `decimal:2`) |
 | +1, +2 | długość tekstu, drugi wymiar (hasło: koszt; czas: 1 przy tworzeniu, 2 też przy zmianie; liczba całkowita: tabela rodzica, czyli klucz obcy, ujemna dla cascade) |
-| +3 | reguły: 1 wymagane (brak przy POST/PUT albo pusty tekst → 422), 2 unique, 3 oba |
+| +3 | reguły, sumowane: 1 wymagane (brak przy POST/PUT, null albo pusty tekst → 422), 2 unique, 4 nullable (`tasks.description`) |
 | +4, +5 / +6, +7 | czy min, min / czy max, max (dla tekstu min to długość) |
 | +8 | fillable: 0 guarded (ignorowane), 1 tak, 2 tylko przy POST (inaczej 422 prohibited), 3 wyliczane (`withCount`/`withSum`; guarded, w JSON dopiero po wyliczeniu) |
 | +10, +11… | długość i litery nazwy pola |
@@ -197,7 +197,6 @@ Bycie adminem to sprawa aplikacji, nie frameworka: przykład ma tabelę `admins`
 | 5, 6 | zalogowany użytkownik i jego sesja (z tokenu), 0 = gość |
 | 10–14 | metoda, obsłużone, id, zasób pasuje (405), tryb |
 | 20–61 | nazwa zasobu z URI |
-| 78, 79 | pola wyliczane w tym żądaniu (`withCount`/`withSum`): tabela i maska pól |
 | 80, 82 | początek i koniec treści |
 | 100–300 | ścieżka |
 | 5632–5951 | stan query buildera: tabela, warunki (do 8), układ pól (do 40), teksty do filtrów (do 4) |
@@ -205,17 +204,20 @@ Bycie adminem to sprawa aplikacji, nie frameworka: przykład ma tabelę `admins`
 | 6144–7039 | eager loading: `hasOne` dla każdego wiersza puli |
 | 5200–5619 | format wiersza v2: wersja wiersza i to, gdzie w wierszach tabeli leżą jej pola (mapa pozycji każdej tabeli, pisze ją `migrate`) |
 | 7040–7551 | drugi obraz obiektu (zmiana obiektu, sesje, migracje) |
-| 7552–7935 | wolne |
+| 7552–7615 | słowo statusu każdego pola drugiego obrazu obiektu (2: null) |
+| 7616–7679 | pola wyliczane w tym żądaniu (`withCount`/`withSum`): słowo J to tabela, której pole J wyliczono |
+| 7680–7935 | wolne |
 | 7936–8103 | klucze obce tabel (odświeżane przy każdym `migrate`) |
 | 8104–8191 | liczniki testów (tylko `./application-dev`) |
-| 512–1023 | obiekt z żądania, obraz obiektu (słowo 1: maska przysłanych pól); zerowany po żądaniu |
+| 400–463 | słowo statusu każdego pola obiektu z żądania: 1 przysłane, 2 null, 4 × (błąd walidacji − 4220) |
+| 512–1023 | obiekt z żądania, obraz obiektu; zerowany po żądaniu |
 | 1024–5119 | bajty żądania; zerowane po żądaniu |
 | 6080–6143 | konsola: bieżąca przestrzeń nazw przy liście komend |
 | 7, 8 | zawsze 0 (odczyt pola z wiersza, którego jeszcze nie ma) |
 | 340+T, 360+T | tabela T istnieje, następne id tabeli T (1 users, 2 sessions, 3+ aplikacja, 20 migrations) |
 | 8192–65535 | pula 896 wierszy po 64 słowa, wspólna dla wszystkich tabel |
 
-Obraz obiektu (obiekt z żądania pod 512, drugi pod 7040) ma stałe przesunięcia: `[tabela, maska, pole 0 (id), pole 1, …]`, CALKOWITE 1 słowo, ULAMKOWE 2, CZAS 2 (dzień, tick), BOOL 1 (0 albo 1), DATA 1, DECIMAL 2 (setne), hash hasła 7, TEKST 1 + długość (znak na słowo), BAJTY 1 + długość/3. W puli obiekt to wiersz v2, `[id, katalog, dane]`: z obrazu pakuje go `PACK_OBJECT`, a rozpakowuje `UNPACK_OBJECT`. Katalog mówi, gdzie zaczyna się każde pole, w kolejności fizycznej (najpierw pola 2-słowowe, potem 1-słowowe, potem jedno słowo ze wszystkimi boolami, potem tekst, bajty i hashe), i gdzie kończy się obiekt. Bool to bit tego słowa: jego wpis wskazuje słowo, a starszy bajt wpisu to numer bitu. Długość pola to następny wpis minus jego własny, a długość 0 to null, więc tekst zajmuje dokładnie swoją długość, a pusty nic. Jedno pole czyta się bez przechodzenia po modelu (`ROW_FIELD`): to, gdzie w katalogu leżą pola każdej tabeli, mówi mapa na bębnie (5200–5619), którą pisze `migrate`. Bębny sprzed formatu v2 przekształca migracja `2026_12_08_000000_upgrade_rows_to_v2` (a tabelę migracji sam migrator), a wiersze pierwszej wersji v2 (czas jako sekundy ułamkowe) `2026_12_08_100000_upgrade_rows_to_v2_1`; do tego czasu żądania HTTP dostają 503 z „Run ./sakosan migrate”.
+Obraz obiektu (obiekt z żądania pod 512, drugi pod 7040) ma stałe przesunięcia: `[tabela, (nieużywane), pole 0 (id), pole 1, …]`, a to, co znaczy wartość pola (przysłane, null), mówią słowa statusu obrazu (słowo na pole zamiast masek 2^J, które kończyły się na 23 polach; model może mieć teraz do 40 pól, tyle mieści układ pól query buildera); CALKOWITE 1 słowo, ULAMKOWE 2, CZAS 2 (dzień, tick), BOOL 1 (0 albo 1), DATA 1, DECIMAL 2 (setne), hash hasła 7, TEKST 1 + długość (znak na słowo), BAJTY 1 + długość/3. W puli obiekt to wiersz v2, `[id, katalog, dane]`: z obrazu pakuje go `PACK_OBJECT`, a rozpakowuje `UNPACK_OBJECT`. Katalog mówi, gdzie zaczyna się każde pole, w kolejności fizycznej (najpierw pola 2-słowowe, potem 1-słowowe, potem jedno słowo ze wszystkimi boolami, potem tekst, bajty i hashe), i gdzie kończy się obiekt. Bool to bit tego słowa: jego wpis wskazuje słowo, a starszy bajt wpisu to numer bitu. Długość pola to następny wpis minus jego własny, a długość 0 to null, więc tekst zajmuje dokładnie swoją długość, a pusty nic. Jedno pole czyta się bez przechodzenia po modelu (`ROW_FIELD`): to, gdzie w katalogu leżą pola każdej tabeli, mówi mapa na bębnie (5200–5619), którą pisze `migrate`. Bębny sprzed formatu v2 przekształca migracja `2026_12_08_000000_upgrade_rows_to_v2` (a tabelę migracji sam migrator), a wiersze pierwszej wersji v2 (czas jako sekundy ułamkowe) `2026_12_08_100000_upgrade_rows_to_v2_1`; do tego czasu żądania HTTP dostają 503 z „Run ./sakosan migrate”.
 
 Wiersz puli: słowo 0 to `T` (głowa obiektu tabeli T), `-T` (kontynuacja) albo 0 (wolny), słowo 63 to adres następnego wiersza. Każdy wiersz łańcucha, także głowa, niesie 62 słowa obiektu (swoje słowa 1–62), więc przesunięcie L leży w wierszu L/62 łańcucha, w słowie 1 + L mod 62 (`LAD`; `LAW` przy zapisie dokłada pierwszy wolny wiersz, gdy łańcuch się kończy). Liczby 2-słowowe zaczynają się od parzystego przesunięcia i nie przecinają granicy wiersza; tekst i hashe tak. Wiersze dochodzą tylko pod to, co zapisane: użytkownik zajmuje 1 wiersz (Ada 32 słowa), zadanie bez opisu 1, opis na 400 znaków 7.
 

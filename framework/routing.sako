@@ -89,7 +89,7 @@ GDY E = 0 : 17, INACZEJ 15
 13) GDY E = 400 : 14, INACZEJ 15
 14) ( )=RER(400, 3)
 WROC
-15) ( )=RVE(M(), E, FJ)
+15) ( )=RVS(M())
 WROC
 17) ( )=HSF(M())
 20) R = 512

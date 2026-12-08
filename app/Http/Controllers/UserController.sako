@@ -51,9 +51,10 @@ K) ================================================================
 PODPROGRAM : ( )=UUP(M(), A, R)
 CALKOWITE : MUPW
 MUPW = 3
-CALKOWITE : M(), A, R, MSK, ISA()
-CZYTAJ Z BEBNA OD R+1 : MSK
-GDY MOD(DIV(MSK, 2*MUPW), 2) = 1 : 1, INACZEJ 8
+CALKOWITE : M(), A, R, ST, ISA()
+K) HASLO PRZYSZLO W ZADANIU: BIT 1 JEGO SLOWA STATUSU (BEBEN 400 + J)
+CZYTAJ Z BEBNA OD 400+MUPW : ST
+GDY MOD(ST, 2) = 1 : 1, INACZEJ 8
 1) GDY ISA(A) = 1 : 8, INACZEJ 9
 8) ( )=UPD(M(), A, R)
 WROC
