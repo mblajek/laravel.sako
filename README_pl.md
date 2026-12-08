@@ -29,7 +29,7 @@ curl -X POST localhost:7683/api/tasks -d '{"title":"Port Laravela – ZAM-41","m
 - Logowanie jak Sanctum: `POST /api/login` daje token `id|sekret`, który potem idzie w `Authorization: Bearer …`. Do tego `GET /api/user`, `POST /api/logout` i zmiana hasła `PUT /api/password` z polami `old`, `new`, `repeat`.
 - `$fillable`: kolumna w opisie pola (0 guarded, czyli ignorowane; 1 fillable; 2 tylko przy tworzeniu, potem `The password field is prohibited.`; 3 wyliczane przez `withCount`/`withSum`, też guarded).
 - Zadania należą do użytkownika: `user_id` ustawia kontroler z tokenu, a bramka `TOW` (policy) wpuszcza tylko właściciela.
-- `created_at` / `updated_at` (typ pola 5): czas podaje operator (`date +%s.%N`), pole trzyma go jako dzień od 1970 i tick 1/64 s (2 słowa, UTC), a SAKO samo liczy z niego datę ISO `2026-12-06T18:01:01.125000Z` (algorytm dni → data). Tick to 15 625 µs, więc sześć miejsc po przecinku z Laravela jest dokładnych.
+- `created_at` / `updated_at` (typ pola 5): czas podaje operator (`date +%s.%N`), pole trzyma go jako dzień od 1970 i tick 1/64 s (2 słowa, UTC), a SAKO samo liczy z niego datę ISO `2026-12-06T18:01:01.125000Z` (algorytm dni → data). Tick to 15 625 µs, więc sześć miejsc po przecinku z Laravela jest dokładnych. PATCH, który niczego nie zmienia (każde przysłane pole równe zapisanemu albo żadnego pola fillable), niczego nie zapisuje i nie rusza `updated_at`, jak `save()` bez zmienionych atrybutów; pole, które się zmieniło, ma bit „zmienione” w swoim słowie statusu (jak `wasChanged`).
 - Reguły `unique` (np. email, `The email has already been taken.`) i zakres liczb całkowitych (`must be between …`).
 - Zapytanie z adresu jak `spatie/laravel-query-builder` i `->paginate()`: `GET /api/users?filter[name]=ł&sort=-created_at&page=2&per_page=10` zwraca `{"data":[…],"links":{…},"meta":{"current_page":2,…,"total":40}}`. Filtr tekstu działa jak „zawiera”, bez wielkości liter, także dla polskich liter; kilka filtrów naraz to AND.
 - Nowa metoda HTTP `QUERY` (GET z treścią): `curl -X QUERY localhost:7683/api/users -d '{"filter":{"name":"ł"},"sort":"-tasks_count","page":1}'` robi to samo, co parametry w adresie (`filter[name]=ł&…` w treści też działa). Framework zamienia JSON na napis zapytania obok bajtów żądania, więc query builder czyta jedno i drugie tak samo. Front pobiera tak listę użytkowników.
@@ -205,7 +205,7 @@ Bycie adminem to sprawa aplikacji, nie frameworka: przykład ma tabelę `admins`
 | 6144–7039 | eager loading: `hasOne` dla każdego wiersza puli |
 | 5200–5619 | format wiersza v2: wersja wiersza i to, gdzie w wierszach tabeli leżą jej pola (mapa pozycji każdej tabeli, pisze ją `migrate`) |
 | 7040–7551 | drugi obraz obiektu (zmiana obiektu, sesje, migracje) |
-| 7552–7615 | słowo statusu każdego pola drugiego obrazu obiektu (2: null) |
+| 7552–7615 | słowo statusu każdego pola drugiego obrazu obiektu (2: null, 4: zmienione przez update) |
 | 7616–7679 | pola wyliczane w tym żądaniu (`withCount`/`withSum`): słowo J to tabela, której pole J wyliczono |
 | 7680–7935 | wolne |
 | 7936–8103 | klucze obce tabel (odświeżane przy każdym `migrate`) |
