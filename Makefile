@@ -43,7 +43,22 @@ down:
 bash:
 	docker compose exec -u $$(id -u):$$(id -g) laravel bash
 
+# No sako on the host (only Docker, as in the README): build and test run in the container, like
+# sakosan does. Inside the container sako is on the PATH, so the rules after "else" apply there.
+ifeq ($(shell command -v $(SAKO) 2>/dev/null),)
+build test:
+	docker compose exec -T -u $$(id -u):$$(id -g) laravel make -s $@ SAKO_FLAGS='$(SAKO_FLAGS)'
+else
 build: application public/build
+
+test: build
+	@awk -f framework/cgi/tests.awk $(TESTS) > $(B)/tests.sako
+	@cat $(B)/chapters.sako $(B)/tests.sako > $(B)/mains-dev.sako
+	@awk -v mains=$(B)/mains-dev.sako -f framework/cgi/chapters.awk $(LIBS) $(TESTS) > $(B)/build-dev.sako
+	@$(SAKO) $(SAKO_FLAGS) -m sako-dev.ini -z application-dev $(B)/build-dev.sako
+	@echo TEST | ./application-dev | awk -v raw=1 -f framework/cgi/decode.awk | tee $(B)/test.out
+	@! grep -q ' failed' $(B)/test.out
+endif
 
 # the flags are part of the build: switching between -k and the interpreter rebuilds
 $(B)/flags: FORCE
@@ -77,11 +92,3 @@ public/build: $(ASSETS) $(wildcard resources/views resources/js resources/css)
 	if [ -d public/build ]; then mv public/build public/build.old; fi
 	mv public/build.new public/build
 	rm -rf public/build.old
-
-test: build
-	@awk -f framework/cgi/tests.awk $(TESTS) > $(B)/tests.sako
-	@cat $(B)/chapters.sako $(B)/tests.sako > $(B)/mains-dev.sako
-	@awk -v mains=$(B)/mains-dev.sako -f framework/cgi/chapters.awk $(LIBS) $(TESTS) > $(B)/build-dev.sako
-	@$(SAKO) $(SAKO_FLAGS) -m sako-dev.ini -z application-dev $(B)/build-dev.sako
-	@echo TEST | ./application-dev | awk -v raw=1 -f framework/cgi/decode.awk | tee $(B)/test.out
-	@! grep -q ' failed' $(B)/test.out

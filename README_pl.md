@@ -8,12 +8,18 @@ REST API we frameworku inspirowanym Laravelem, napisanym w **SAKO** (System Auto
 make up                  # Apache + sako w kontenerze, http://localhost:7683
 ./sakosan migrate        # tabele na bębnie
 ./sakosan route:list
-curl -X POST localhost:7683/api/tasks -d '{"title":"Port Laravela – ZAM-41","minutes":150}'
+curl -X POST localhost:7683/api/users -d '{"name":"Ada","email":"ada@zam41.pl","password":"bęben1962"}'
+curl -X POST localhost:7683/api/login -d '{"email":"ada@zam41.pl","password":"bęben1962"}'
+# {"data":{"id":1,"userId":1},"token":"1|10673-2051257"}       (Twój token będzie inny)
+curl -X POST localhost:7683/api/tasks -H 'Authorization: Bearer 1|10673-2051257' \
+     -d '{"title":"Port Laravela – ZAM-41","minutes":150}'
 ```
 
 ```json
-{"data":{"id":1,"title":"Port Laravela – ZAM-41","done":false,"minutes":150}}
+{"data":{"id":1,"title":"Port Laravela – ZAM-41","done":false,"minutes":150,"userId":1,…}}
 ```
+
+Albo otwórz http://localhost:7683/app, załóż konto i dodawaj zadania tam.
 
 ## Co działa
 
@@ -271,10 +277,9 @@ git remote rename origin upstream        # później: git pull upstream master
 make up                                  # Apache + sako w kontenerze, http://localhost:7683
 ./sakosan migrate
 ./sakosan make:model Post                # app/Models/Post.sako + database/migrations/…_create_posts_table.sako
-./sakosan make:migration create_tags_table
 ./sakosan migrate
 make build                               # sakosan robi to też przed każdą komendą
-make test
+make test                                # bez sako na hoście build i testy idą w kontenerze
 ```
 
 Pola dopisujesz w modelu (`app/Models/Post.sako`), endpointy w `routes/api.sako`: `( )=APP(GET, POS(), IDX(), PUB())`. Żeby zacząć bez przykładu, usuń `app/Models/Task.sako` i `Admin.sako`, kontrolery, polityki i komendy w `app/`, migracje przykładu (zostaw `0001_01_01_000000_create_users_table`), trasy w `routes/api.sako` i `routes/console.sako`, `tests/Feature/TaskTest.sako` i pliki w `resources/`, potem `./sakosan migrate:fresh`. Bez przykładu build i testy frameworka dalej przechodzą.
@@ -287,7 +292,7 @@ SAKO rozróżnia podprogramy po pierwszych 3 znakach nazwy, a zmienne po 4. To c
 
 - Cała baza to 896 wierszy. `find` i zapytania przeglądają całą pulę (nie ma indeksów). Obiekt ma najwyżej 512 słów logicznie (tyle mieści obiekt z żądania), a treść żądania 4096 bajtów.
 - Zapytanie: do 8 warunków, do 4 filtrów tekstowych po 39 znaków, model do 40 pól (opis tabeli ma 12 znaków nazwy). Klucze obce: do 3 na tabelę, w tabelach 1–20.
-- `make:migration` odwołuje się do modelu o nazwie z 3 pierwszych liter (`create_posts_table` → `POS`), bo schemat tabeli opisuje model. Migracja bez modelu nie zbuduje się.
+- `make:migration` odwołuje się do modelu o nazwie z 3 pierwszych liter (`create_posts_table` → `POS`), bo schemat tabeli opisuje model. Bez takiego podprogramu odmawia (`The model function TAG does not exist`), zamiast zapisać migrację, która by się nie zbudowała; `make:model` pisze model razem z migracją.
 - Log trzyma 10 × 1000 wpisów (taśma H i 9 szpul na taśmie G); koniec zbioru trzeba znaleźć, czytając szpulę 0 do końca, bo `POSUN` za koniec taśmy to błąd.
 - Liczby ułamkowe w JSON mają 4 miejsca po kropce; brak wykładnika w parserze.
 - Jedno żądanie naraz: bęben jest blokowany na czas działania programu.

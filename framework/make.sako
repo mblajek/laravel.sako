@@ -346,9 +346,12 @@ TEKST
 is already taken (SAKO tells subroutines apart by 3 characters). Choose another name.
 LINIA 2
 WROC
-K) MMG: SAKOSAN MAKE:MIGRATION CREATE_<TABELA>_TABLE; MODEL Z LICZBY POJEDYNCZEJ
+K) MMG: SAKOSAN MAKE:MIGRATION CREATE_<TABELA>_TABLE; MODEL Z LICZBY POJEDYNCZEJ.
+K) MIGRACJA WOLA PODPROGRAM MODELU (TAGS -> TAG), WIEC BEZ NIEGO NIE ZBUDOWALABY SIE CALA
+K) APLIKACJA: GDY NAZWA NIE JEST ZAJETA, MAKE:MIGRATION ODMAWIA I NIE PISZE PLIKU.
 PODPROGRAM : ( )=MMG(X)
 CALKOWITE : X, L, NM, TB, TL, FN, I, NL, OK, PR, SU, C
+CALKOWITE : ZAJ(), THREE, C1, C2, C3
 BLOK (63) : NM, TB, FN
 TABLICA (6) : PR
 C=99 R=114 E=101 A=97 T=116 E=101 PODKR=95
@@ -393,7 +396,12 @@ GDY TL > 3 : 41, INACZEJ 5
 43) NL = TL - 2
 NM(NL-1) = 121
 5) ( )=MFN(*NM, NL, *FN)
-( )=PMF(*TB, TL, *FN)
+THREE = 3
+C1 = FN(0) - 32
+C2 = FN(1) - 32
+C3 = FN(2) - 32
+GDY ZAJ(C1, C2, C3) = 1 : 6, INACZEJ 82
+6) ( )=PMF(*TB, TL, *FN)
 TEKST
 #END
 LINIA
@@ -401,4 +409,15 @@ WROC
 80) TEKST
 #USAGE make:migration create_<table>_table (table: lower case letters, digits, _)
 LINIA
+WROC
+82) LINIA
+SPACJA 2
+TEKST
+ERROR  The model function
+SPACJA 1
+( )=PUP(*FN, THREE)
+SPACJA 1
+TEKST
+does not exist: a migration describes its table through the model. Run make:model first.
+LINIA 2
 WROC

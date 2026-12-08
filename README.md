@@ -8,12 +8,18 @@ A REST framework inspired by Laravel, written in **SAKO** (System Automatycznego
 make up                  # Apache + sako in a container, http://localhost:7683
 ./sakosan migrate        # tables on the drum
 ./sakosan route:list
-curl -X POST localhost:7683/api/tasks -d '{"title":"Laravel port – ZAM-41","minutes":150}'
+curl -X POST localhost:7683/api/users -d '{"name":"Ada","email":"ada@zam41.pl","password":"bęben1962"}'
+curl -X POST localhost:7683/api/login -d '{"email":"ada@zam41.pl","password":"bęben1962"}'
+# {"data":{"id":1,"userId":1},"token":"1|10673-2051257"}       (your token will differ)
+curl -X POST localhost:7683/api/tasks -H 'Authorization: Bearer 1|10673-2051257' \
+     -d '{"title":"Laravel port – ZAM-41","minutes":150}'
 ```
 
 ```json
-{"data":{"id":1,"title":"Laravel port – ZAM-41","done":false,"minutes":150}}
+{"data":{"id":1,"title":"Laravel port – ZAM-41","done":false,"minutes":150,"userId":1,…}}
 ```
+
+Or open http://localhost:7683/app, create an account and add tasks there.
 
 ## What works
 
@@ -280,10 +286,9 @@ git remote rename origin upstream        # later: git pull upstream master
 make up                                  # Apache + sako in a container, http://localhost:7683
 ./sakosan migrate
 ./sakosan make:model Post                # app/Models/Post.sako + database/migrations/…_create_posts_table.sako
-./sakosan make:migration create_tags_table
 ./sakosan migrate
 make build                               # sakosan does it too, before every command
-make test
+make test                                # without sako on the host, build and test run in the container
 ```
 
 Fields go into the model (`app/Models/Post.sako`), the endpoints into `routes/api.sako`: `( )=APP(GET, POS(), IDX(), PUB())`. To start without the example, delete `app/Models/Task.sako` and `Admin.sako`, the controllers, policies and commands in `app/`, the example's migrations (keep `0001_01_01_000000_create_users_table`), the routes in `routes/api.sako` and `routes/console.sako`, `tests/Feature/TaskTest.sako` and the files in `resources/`, then run `./sakosan migrate:fresh`. Without the example the build and the framework's tests still pass.
@@ -296,7 +301,7 @@ SAKO tells subroutines apart by their first 3 characters and variables by their 
 
 - The whole database is 896 rows. `find` and queries scan the whole pool (there are no indexes). An object has at most 512 logical words (that is what the request object holds), a request body 4096 bytes.
 - Queries: up to 8 conditions, up to 4 text filters of 39 characters, models up to 40 fields (a model description holds a 12-character name). Foreign keys: up to 3 per table, in tables 1–20.
-- `make:migration` refers to a model named by the first 3 letters (`create_posts_table` → `POS`), because the model describes the table. A migration without its model does not build.
+- `make:migration` refers to a model named by the first 3 letters (`create_posts_table` → `POS`), because the model describes the table. Without that subroutine it refuses (`The model function TAG does not exist`) instead of writing a migration that would not build; `make:model` writes the model and its migration together.
 - The log keeps 10 × 1000 entries (tape H and 9 reels on tape G); the end of the set is found by reading reel 0 through, because `POSUN` past the end of the tape is an error.
 - Floats in JSON have 4 decimal places; the parser has no exponent.
 - One request at a time: the drum is locked while the program runs.
