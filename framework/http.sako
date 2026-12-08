@@ -279,7 +279,11 @@ GDY E = 4230 : 11, INACZEJ 12
 12) TEKST
 field
 SPACJA 1
-GDY E = 4232 : 15, INACZEJ 16
+GDY E = 4233 : 17, INACZEJ 18
+17) TEKST
+must be true or false.
+WROC
+18) GDY E = 4232 : 15, INACZEJ 16
 15) TEKST
 must only contain single-byte alphanumeric characters and symbols.
 WROC

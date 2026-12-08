@@ -7,7 +7,7 @@
 #   ( )=MGE(YYMMDD, HHMMSS, Mnn())          record it in the migrations table, print DONE
 #   b) ...
 # Mnn is a generated subroutine printing the migration's name and the dots up to the
-# status column. The old banner ("SPACJA 2", "TEKST", name right before an SCH call) is
+# status column (none when the name reaches it). The old banner ("SPACJA 2", "TEKST", name right before an SCH call) is
 # dropped, since the migrator prints the name now. Labels: 7000 + 2k - 1 and 7000 + 2k.
 # Output: the fragment on stdout, the Mnn subroutines into the subs file.
 function sch(i) { return line[i] ~ /\( \)=SCH\([A-Z][A-Z0-9]*\(\), *[A-Z0-9]+\)/ }
@@ -33,14 +33,17 @@ function flush(   i, name, p, d, t, m, a, b) {
     print "( )=MGE(" d ", " t ", " m "())"
     print b ") MRUN = 0"
     print "PODPROGRAM : ( )=" m "(X)" > subs
-    print "CALKOWITE : X, I" > subs
+    print "CALKOWITE : X, I, N" > subs
     print "SPACJA 2" > subs
     print "TEKST" > subs
     print name > subs
     print "SPACJA 1" > subs
-    print "*) ( )=PCH(46)" > subs
-    print "POWTORZ : I=1(1)" (86 - length(name)) "-X" > subs
-    print "WROC" > subs
+    # a name too long for the status column gets no dots (the loop runs at least once)
+    print "N = " (86 - length(name)) " - X" > subs
+    print "GDY N > 0 : 1, INACZEJ 2" > subs
+    print "1) *) ( )=PCH(46)" > subs
+    print "POWTORZ : I=1(1)N" > subs
+    print "2) WROC" > subs
     n = 0
 }
 FNR == 1 { if (n) flush(); file = FILENAME }

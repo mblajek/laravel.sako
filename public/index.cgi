@@ -8,8 +8,9 @@ cd "$(dirname "$0")/.." || exit 1
 export LC_ALL=C
 mkdir -p storage/framework/tmp storage/logs
 t=storage/framework/tmp/req.$$
-# The operator's dice: two 22-bit numbers (salt, token secret) and the wall clock (date +%s).
-set -- $(od -An -N8 -tu4 /dev/urandom) "$(date +%s)"
+# The operator's dice: two 22-bit numbers (salt, token secret) and the wall clock with the
+# fraction of a second (date +%s.%N; the program keeps it as day and 1/64 s tick).
+set -- $(od -An -N8 -tu4 /dev/urandom) "$(date +%s.%N)"
 # The drum takes 4096 words per request, so one byte more is enough for SAKO's 413;
 # the rest of a bigger body is never read, buffered or written to storage/framework/tmp.
 len=${CONTENT_LENGTH:-0}
@@ -20,7 +21,7 @@ if [ "$len" -gt 4097 ]; then len=4097; fi
     if [ "$len" -gt 0 ]; then head -c "$len"; fi
 } | od -An -v -tu1 | awk -v r1="$1" -v r2="$2" -v tm="$3" -v ip="${REMOTE_ADDR:-}" '
     BEGIN {
-        print "HTTP"; print r1 % 4194304; print r2 % 4194304; print tm "."
+        print "HTTP"; print r1 % 4194304; print r2 % 4194304; print tm
         for (h = i = 0; i < length(ip); i++) h = (h * 31 + index("0123456789abcdef.:", substr(ip, i + 1, 1))) % 4194301
         print h
     }

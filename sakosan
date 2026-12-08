@@ -39,7 +39,7 @@ rc=0
 out=$({
     echo CMD
     od -An -N8 -tu4 /dev/urandom | awk '{ print $1 % 4194304; print $2 % 4194304 }'
-    echo "$(date +%s)."
+    echo "$(date +%s.%N)"
     printf '%s' "$*" | od -An -v -tu1 | awk '
         { for (i = 1; i <= NF; i++) b[n++] = $i }
         END { print n + 1; for (i = 0; i < n; i++) printf "%s ", b[i]; print 0; print "*" }'

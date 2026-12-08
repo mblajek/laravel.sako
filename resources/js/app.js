@@ -47,8 +47,8 @@ function toast(msg) {
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => t.remove(), 3500);
 }
-const round2 = n => Math.round(n * 100) / 100;
-const hours = n => round2(n) + ' h';
+// Time in whole minutes (the API's "minutes"): 45 min, 2 h, 1 h 30 min.
+const duration = m => m < 60 ? `${m} min` : `${Math.floor(m / 60)} h` + (m % 60 ? ` ${m % 60} min` : '');
 const count = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
 const when = iso => iso ? new Date(iso).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '—';
 // In a table cell: the date and the time on two lines.
@@ -183,17 +183,17 @@ function tasksView() {
   const all = state.me.tasks;
   const done = all.filter(t => t.done).length;
   const open = all.length - done;
-  const left = all.filter(t => !t.done).reduce((s, t) => s + t.hours, 0);
+  const left = all.filter(t => !t.done).reduce((s, t) => s + t.minutes, 0);
 
   const desc = h('textarea', { name: 'description', placeholder: 'Description (optional, up to 400 characters)', hidden: true });
   const addForm = h('form', { class: 'card new', novalidate: true, onsubmit: e => {
     e.preventDefault();
     const f = Object.fromEntries(new FormData(e.target));
-    act(api('tasks', 'POST', { title: f.title, hours: num(f.hours), description: f.description }), 'Task added', e.target);
+    act(api('tasks', 'POST', { title: f.title, minutes: num(f.minutes), description: f.description }), 'Task added', e.target);
   } },
     h('div', { class: 'row' },
       h('input', { name: 'title', placeholder: 'What needs doing?', 'aria-label': 'Task title' }),
-      h('input', { name: 'hours', inputmode: 'decimal', value: '1', 'aria-label': 'Hours' }),
+      h('input', { name: 'minutes', inputmode: 'numeric', value: '60', 'aria-label': 'Minutes', title: 'Minutes' }),
       h('button', { class: 'btn primary' }, 'Add')),
     h('button', { type: 'button', class: 'btn ghost small', style: 'justify-self:start', onclick: e => { desc.hidden = !desc.hidden; e.target.textContent = desc.hidden ? '+ description' : '− description'; if (!desc.hidden) desc.focus(); } }, '+ description'),
     desc);
@@ -208,7 +208,7 @@ function tasksView() {
     h('div', { class: 'stats' },
       h('div', { class: 'card stat' }, h('b', {}, open), h('span', {}, 'open')),
       h('div', { class: 'card stat' }, h('b', {}, done), h('span', {}, 'done')),
-      h('div', { class: 'card stat' }, h('b', {}, hours(left)), h('span', {}, 'still to do'))),
+      h('div', { class: 'card stat' }, h('b', {}, duration(left)), h('span', {}, 'still to do'))),
     addForm,
     h('div', { class: 'filters' }, filter('all', 'All', all.length), filter('open', 'Open', open), filter('done', 'Done', done)),
     state.tasks.length
@@ -222,12 +222,12 @@ function taskItem(t) {
     return h('li', { class: 'card task' }, h('form', { novalidate: true, onsubmit: e => {
       e.preventDefault();
       const f = Object.fromEntries(new FormData(e.target));
-      act(api('tasks/' + t.id, 'PATCH', { title: f.title, hours: num(f.hours), description: f.description })
+      act(api('tasks/' + t.id, 'PATCH', { title: f.title, minutes: num(f.minutes), description: f.description })
         .then(() => { state.editing = null; }), 'Saved', e.target);
     } },
       h('div', { class: 'row' },
         h('input', { name: 'title', value: t.title, 'aria-label': 'Title' }),
-        h('input', { name: 'hours', inputmode: 'decimal', value: String(t.hours), 'aria-label': 'Hours' })),
+        h('input', { name: 'minutes', inputmode: 'numeric', value: String(t.minutes), 'aria-label': 'Minutes', title: 'Minutes' })),
       h('textarea', { name: 'description', placeholder: 'Description', value: t.description }),
       h('div', { class: 'actions' },
         h('button', { type: 'button', class: 'btn ghost', onclick: () => { state.editing = null; render(); } }, 'Cancel'),
@@ -242,7 +242,7 @@ function taskItem(t) {
     h('input', { type: 'checkbox', checked: !!t.done, 'aria-label': 'Done', onchange: e => act(api('tasks/' + t.id, 'PATCH', { done: e.target.checked })) }),
     h('span', { class: 'title' }, t.title),
     h('div', { class: 'side' },
-      h('span', { class: 'chip' }, hours(t.hours)),
+      h('span', { class: 'chip' }, duration(t.minutes)),
       h('button', { class: 'btn ghost small', onclick: () => { state.editing = t.id; render(); } }, 'Edit'),
       del),
     t.description && h('p', { class: 'desc' }, t.description),
@@ -273,20 +273,20 @@ function usersView() {
   const open = row => go('/app/users/' + row.id);
   return [
     h('h1', {}, 'Users'),
-    h('p', { class: 'sub' }, 'Sorting, filters, task counts (withCount), hours still to do (withSum, computed fields you can sort by) and pages come from the backend: ',
+    h('p', { class: 'sub' }, 'Sorting, filters, task counts (withCount), time still to do (withSum of minutes, computed fields you can sort by) and pages come from the backend: ',
       h('code', {}, 'QUERY /api/users'), ' with the body ', h('code', {}, JSON.stringify(usersQuery()))),
     h('div', { class: 'card table-wrap' }, h('table', { class: 'users' },
       h('thead', {},
         h('tr', {}, th('id', 'id', two), th('name', 'Name', two), th('email', 'Email', two), h('th'),
           h('th', { colspan: 2, class: 'group' }, 'To do'), th('created_at', 'Created', two), h('th', two, 'Role')),
-        h('tr', {}, th('tasks_count', 'Tasks', { class: 'num' }), th('todo_count', 'cnt', { class: 'num' }), th('todo_hours', 'h', { class: 'num' })),
+        h('tr', {}, th('tasks_count', 'Tasks', { class: 'num' }), th('todo_count', 'cnt', { class: 'num' }), th('todo_minutes', 'time', { class: 'num' })),
         h('tr', { class: 'filters-row' }, h('td'), h('td', {}, filterInput('name')), h('td', {}, filterInput('email')), h('td'), h('td'), h('td'), h('td'), h('td'))),
       h('tbody', {}, u.rows.length ? u.rows.map(r => h('tr', { class: 'click', onclick: () => open(r) },
         h('td', { class: 'mono' }, r.id),
         cut(r.name, link('/app/users/' + r.id, { class: 'link', onclick: e => e.stopPropagation() }, r.name)),
         cut(r.email),
         h('td', { class: 'mono num' }, r.tasks_count), h('td', { class: 'mono num' }, r.todo_count),
-        h('td', { class: 'mono num' }, r.todo_count ? round2(r.todo_hours) : '—'),
+        h('td', { class: 'mono num' }, r.todo_count ? duration(r.todo_minutes) : '—'),
         h('td', { class: 'mono' }, whenLines(r.created_at)),
         h('td', {}, r.admin_id != null ? h('span', { class: 'badge' }, 'admin') : h('span', { class: 'muted' }, '—'))))
         : h('tr', {}, h('td', { colspan: 8, class: 'empty' }, 'Nobody matches the filters.'))))),

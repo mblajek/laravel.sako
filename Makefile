@@ -21,12 +21,14 @@ B    := bootstrap/cache
 # Migrations ordered by file name (date first), as in Laravel.
 MIGRATIONS := $(sort $(wildcard database/migrations/*.sako))
 LIBS   := $(B)/framework.sako $(B)/app.sako $(B)/migration-names.sako $(B)/taken-names.sako
-APP    := $(wildcard app/Models/*.sako app/Http/Controllers/*.sako app/Policies/*.sako app/Console/Commands/*.sako)
+# database/schema: old table layouts (model snapshots) that migrations converting rows read from
+APP    := $(wildcard app/Models/*.sako app/Http/Controllers/*.sako app/Policies/*.sako app/Console/Commands/*.sako \
+            database/schema/*.sako)
 TESTS  := $(wildcard framework/tests/*.sako tests/Feature/*.sako tests/Unit/*.sako)
 # What ./application is built from: the framework's and the app's SAKO and awk files (not tests),
 # the machine and this Makefile. Directories too, so a new or deleted model or migration counts.
-SOURCES := $(shell find framework app routes database/migrations -mindepth 1 \( -name tests -o -name .git \) -prune \
-             -o \( -type d -o -name '*.sako' -o -name '*.awk' \) -print) database/migrations sako.ini Makefile
+SOURCES := $(shell find framework app routes database/migrations database/schema -mindepth 1 \( -name tests -o -name .git \) -prune \
+             -o \( -type d -o -name '*.sako' -o -name '*.awk' \) -print 2>/dev/null) database/migrations sako.ini Makefile
 # The front end (served at /app): resources/views, js and css, copied to public/build like Vite's output
 ASSETS := $(wildcard resources/views/* resources/js/* resources/css/*)
 
