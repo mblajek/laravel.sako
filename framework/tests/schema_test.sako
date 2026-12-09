@@ -5,21 +5,22 @@ PODPROGRAM : ( )=TML(X)
 CALKOWITE : X, USR(), OFF, SZ
 GDY X = 0 : 90, INACZEJ 1
 90) TEKST
-a user fits one drum row: UTF-24 name, email in bytes
+the user image: UTF-24 name and email bytes a unit per word, the hash after them
 WROC
 1) ( )=ASM(9, USR(0))
 ( )=ASM(1, USR(1))
 (SZ) = FSZ(USR(), 1)
 ( )=ASM(21, SZ)
 (SZ) = FSZ(USR(), 2)
-( )=ASM(12, SZ)
+( )=ASM(33, SZ)
+K) HASH (7 SLOW) NIE PRZECHODZI PRZEZ SLOWO 63 OBRAZU (ALIGN_FIELD)
 (OFF) = FOF(USR(), 3)
-( )=ASM(36, OFF)
+( )=ASM(63, OFF)
 (OFF) = FOF(USR(), 6)
-( )=ASM(47, OFF)
-K) Z POLAMI WYLICZANYMI (TASKS_COUNT, TODO_COUNT, TODO_MINUTES) 50 SLOW: DALEJ JEDEN WIERSZ
+( )=ASM(74, OFF)
+K) Z POLAMI WYLICZANYMI (TASKS_COUNT, TODO_COUNT, TODO_MINUTES) 77 SLOW
 (OFF) = FOF(USR(), 9)
-( )=ASM(50, OFF)
+( )=ASM(77, OFF)
 (OFF) = PAD(60, 7)
 ( )=ASM(63, OFF)
 WROC

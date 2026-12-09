@@ -128,16 +128,16 @@ PISZ NA BEBEN OD IM+OFF : N
 STRUKTURA (1) : W
 PISZ NA BEBEN OD IM+OFF+1 : *W
 STRUKTURA (511) : W
-K) EMAIL (BAJTY): 5 ZNAKOW W 2 SLOWACH
+K) EMAIL (BAJTY): W OBRAZIE 5 BAJTOW W 5 SLOWACH, W WIERSZU W 2
 *) V(I) = S(I)
 POWTORZ : I=0(1)4
 TY = 6
 (NW) = TBD(*V, 5, TY, *W)
-( )=ASM(2, NW)
+( )=ASM(5, NW)
 (OFF) = FOF(USR(), 2)
 N = 5
 PISZ NA BEBEN OD IM+OFF : N
-STRUKTURA (1) : W
+STRUKTURA (4) : W
 PISZ NA BEBEN OD IM+OFF+1 : *W
 STRUKTURA (511) : W
 (A, ID) = CRW(USR(), IM)
@@ -157,6 +157,60 @@ OK = 1
 2) POWTORZ : I=0(1)4
 ( )=ATR(OK)
 WROC
+PODPROGRAM : ( )=TBS(X)
+CALKOWITE : X, USR(), S, I, K, N, NW, OFF, A, ID, F, TY, IM, L, XB, OK, P, B, V, R
+BLOK (499) : R
+K) PRZYPADKI: DLUGOSC, SLOWA W WIERSZU, BAJTY; 0 KONCZY
+TABLICA (37) : S
+3 1 0 97 98
+1 1 128
+3 2 128 0 0
+6 3 0 0 0 0 0 0
+6 3 97 98 99 0 0 0
+6 3 128 0 0 128 0 0
+0
+*
+GDY X = 0 : 90, INACZEJ 1
+90) TEKST
+bytes are binary-safe: 0 and 128 at a word start, runs of zeros, a zero word at the end
+WROC
+1) F = 2
+( )=SCH(USR(), F)
+IM = 7040
+TY = 6
+(OFF) = FOF(USR(), F)
+P = 0
+2) N = S(P)
+GDY N = 0 : 9, INACZEJ 3
+3) NW = S(P+1)
+( )=IMS(USR(), IM)
+PISZ NA BEBEN OD IM+OFF : N
+*) B = S(P+2+I)
+PISZ NA BEBEN OD IM+OFF+1+I : B
+POWTORZ : I=0(1)N-1
+(A, ID) = CRW(USR(), IM)
+(L, K, XB) = RFL(A, F)
+( )=ASM(NW, K)
+(K) = RTX(A, F, TY, *R, 499)
+( )=ASM(N, K)
+OK = 1
+*) GDY R(I) = S(P+2+I) : 4, INACZEJ 5
+5) OK = 0
+4) POWTORZ : I=0(1)N-1
+( )=ATR(OK)
+K) TEN SAM WIERSZ Z POWROTEM DO OBRAZU
+( )=UPO(USR(), A, IM)
+CZYTAJ Z BEBNA OD IM+OFF : K
+( )=ASM(N, K)
+OK = 1
+*) CZYTAJ Z BEBNA OD IM+OFF+1+I : V
+GDY V = S(P+2+I) : 6, INACZEJ 7
+7) OK = 0
+6) POWTORZ : I=0(1)N-1
+( )=ATR(OK)
+P = P + 2 + N
+SKOCZ DO 2
+9) WROC
 PODPROGRAM : ( )=TJS(X)
 CALKOWITE : X, V, S, Q, L, I, N
 BLOK (499) : V
