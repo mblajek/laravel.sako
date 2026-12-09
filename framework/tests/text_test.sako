@@ -160,9 +160,11 @@ WROC
 PODPROGRAM : ( )=TBS(X)
 CALKOWITE : X, USR(), S, I, K, N, NW, OFF, A, ID, F, TY, IM, L, XB, OK, P, B, V, R
 BLOK (499) : R
-K) PRZYPADKI: DLUGOSC, BAJTY STRUMIENIA W WIERSZU (ZE ZNACZNIKAMI), BAJTY; 0 KONCZY
-TABLICA (37) : S
+K) PRZYPADKI: DLUGOSC, BAJTY STRUMIENIA W WIERSZU (ZE ZNACZNIKAMI), BAJTY; 0 KONCZY. ZA E-MAILEM
+K) IDZIE HASH HASLA (ZERA): "0" DAJE SLOWO ZEROWE NA GRANICY POL, ZNACZNIK JEST JUZ W HASHU
+TABLICA (40) : S
 3 3 0 97 98
+1 1 0
 1 1 128
 3 4 128 0 0
 6 7 0 0 0 0 0 0
@@ -172,7 +174,7 @@ TABLICA (37) : S
 *
 GDY X = 0 : 90, INACZEJ 1
 90) TEKST
-bytes are binary-safe: 0 and 128 at a word start, runs of zeros, a zero word at the end
+bytes are binary-safe: 0 and 128 at a word start, runs of zeros, zero words at the end and across fields
 WROC
 1) F = 2
 ( )=SCH(USR(), F)
