@@ -19,11 +19,11 @@ NAME:  TYP=3 DL=10 W=0 REQ=0 MINF=0 MIN=0 MAXF=0 MAX=0 FILL=1 DEFF=0 DEF=0
        NAZWA=4 N=110 A=97 M=109 E=101 0 0 0 0 0 0 0 0
 B:     TYP=7 DL=0  W=0 REQ=0 MINF=0 MIN=0 MAXF=0 MAX=0 FILL=1 DEFF=0 DEF=0
        NAZWA=1 B=98 0 0 0 0 0 0 0 0 0 0 0
-N:     TYP=1 DL=0  W=0 REQ=0 MINF=0 MIN=0 MAXF=0 MAX=0 FILL=1 DEFF=0 DEF=0
+N:     TYP=1 DL=0  W=0 REQ=4 MINF=0 MIN=0 MAXF=0 MAX=0 FILL=1 DEFF=0 DEF=0
        NAZWA=1 N=110 0 0 0 0 0 0 0 0 0 0 0
 C:     TYP=7 DL=0  W=0 REQ=0 MINF=0 MIN=0 MAXF=0 MAX=0 FILL=1 DEFF=0 DEF=0
        NAZWA=1 C=99 0 0 0 0 0 0 0 0 0 0 0
-AT:    TYP=5 DL=0  W=0 REQ=0 MINF=0 MIN=0 MAXF=0 MAX=0 FILL=1 DEFF=0 DEF=0
+AT:    TYP=5 DL=0  W=0 REQ=4 MINF=0 MIN=0 MAXF=0 MAX=0 FILL=1 DEFF=0 DEF=0
        NAZWA=2 A=97 T=116 0 0 0 0 0 0 0 0 0 0
 *
 FLG() = SCM(*H, *P, K)
@@ -33,7 +33,7 @@ CALKOWITE : X, FLG(), F, IM, A, ID, OFF, V, L1, N1, X1, L3, N3, X3, L5, N5, X5
 CALKOWITE : L, N, XB, PA, D, TK, ONE, C1, C2, C3, BLV(), IMW()
 GDY X = 0 : 90, INACZEJ 1
 90) TEKST
-bools share one drum word, a bit each, and come back as true and false
+bools share one drum word, two bits each (null, false, true), and come back
 WROC
 1) F = 2
 ( )=SCH(FLG(), F)
@@ -58,40 +58,41 @@ PISZ NA BEBEN OD IM+OFF : V
 D = 20430
 TK = 1
 PISZ NA BEBEN OD IM+OFF : D, TK
-K) F = 7: NAGLOWEK 8 SLOW; AT OD L = 8, N 10, SLOWO BOOLI 11, NAME 12-14, KONIEC 15
+K) WIERSZ V3: ID L0, SLOWO BOOLI L1, INDEKSY AT L2, N L3, NAME L4, KONIEC L5; DANE: AT L6-7
+K) (BAJT 18), N L8 (24), "ABC" W L9 (27-29)
 V = IMW(FLG(), IM)
-( )=ASM(15, V)
+( )=ASM(10, V)
 (A, ID) = CRW(FLG(), IM)
-(L1, N1, X1) = RFL(A, 1)
-(L3, N3, X3) = RFL(A, 3)
-(L5, N5, X5) = RFL(A, 5)
-( )=ASM(11, L1)
-( )=ASM(11, L3)
-( )=ASM(11, L5)
-( )=ASM(0, X1)
-( )=ASM(1, X3)
+(X1, L1, N1) = RFL(A, 1)
+(X3, L3, N3) = RFL(A, 3)
+(X5, L5, N5) = RFL(A, 5)
+( )=ASM(1, L1)
+( )=ASM(1, L3)
+( )=ASM(1, L5)
+( )=ASM(2, X1)
+( )=ASM(2, X3)
 ( )=ASM(2, X5)
-( )=ASM(1, N1)
+( )=ASM(0, N1)
 ( )=ASM(1, N3)
-( )=ASM(1, N5)
-K) SLOWO BOOLI: BITY 0 I 2
+( )=ASM(2, N5)
+K) SLOWO BOOLI: PARY 11, 10, 11 (TRUE, FALSE, TRUE) = 3 + 2◊4 + 3◊16
 (PA) = LAD(A, L1)
 CZYTAJ Z BEBNA OD PA : V
-( )=ASM(5, V)
+( )=ASM(59, V)
 V = BLV(A, 1)
 ( )=ASM(1, V)
 V = BLV(A, 3)
 ( )=ASM(0, V)
 V = BLV(A, 5)
 ( )=ASM(1, V)
-(L, N, XB) = RFL(A, 6)
-( )=ASM(8, L)
-( )=ASM(2, N)
-(L, N, XB) = RFL(A, 4)
-( )=ASM(10, L)
-( )=ASM(1, N)
-(L, N, XB) = RFL(A, 2)
-( )=ASM(12, L)
+(XB, L, N) = RFL(A, 6)
+( )=ASM(18, L)
+( )=ASM(6, N)
+(XB, L, N) = RFL(A, 4)
+( )=ASM(24, L)
+( )=ASM(3, N)
+(XB, L, N) = RFL(A, 2)
+( )=ASM(27, L)
 ( )=ASM(3, N)
 K) Z POWROTEM DO OBRAZU: BOOLE 1, 0, 1, RESZTA BEZ ZMIAN
 ( )=IMS(FLG(), IM)
@@ -229,7 +230,7 @@ CALKOWITE : X, FLG(), F, IM, A, ID, OFF, V, L, N, XB, PA, ONE, TWO, THR, C1, C2,
 CALKOWITE : BLV(), IMW(), FNL()
 GDY X = 0 : 90, INACZEJ 1
 90) TEKST
-null takes no room in any type, a null bool takes no bit, and both survive unpack and pack
+null takes no room in a nullable field, a null bool is two zero bits, and both survive unpack and pack
 WROC
 1) F = 2
 ONE = 1
@@ -250,36 +251,28 @@ PISZ NA BEBEN OD IM+OFF : N, C1, C2, C3
 PISZ NA BEBEN OD 7552+3 : TWO
 PISZ NA BEBEN OD 7552+4 : TWO
 PISZ NA BEBEN OD 7552+6 : TWO
-K) F = 7: NAGLOWEK 8; AT I N BEZ MIEJSCA, SLOWO BOOLI POD L = 8, NAME 9-11, KONIEC 12
+K) AT I N BEZ MIEJSCA: CZESC STALA L0-5 JAK ZAWSZE, "ABC" OD RAZU W L6 (INDEKSY AT, N, NAME 18)
 V = IMW(FLG(), IM)
-( )=ASM(12, V)
+( )=ASM(7, V)
 (A, ID) = CRW(FLG(), IM)
-(L, N, XB) = RFL(A, 6)
+(XB, L, N) = RFL(A, 6)
 ( )=ASM(0, N)
-(L, N, XB) = RFL(A, 4)
+(XB, L, N) = RFL(A, 4)
 ( )=ASM(0, N)
 (PA) = RFA(A, 4)
 ( )=ASM(7, PA)
-K) BOOLE: A BIT 0, B NULL (WPIS JAK WPIS C), C BIT 1; SLOWO BOOLI = 1
-(L, N, XB) = RFL(A, 1)
-( )=ASM(8, L)
-( )=ASM(0, XB)
-(L, N, XB) = RFL(A, 3)
-( )=ASM(0, N)
-(L, N, XB) = RFL(A, 5)
-( )=ASM(1, XB)
-( )=ASM(1, N)
+K) BOOLE: A 11, B NULL 00, C 10; SLOWO BOOLI = 3 + 2◊16
 V = BLV(A, 1)
 ( )=ASM(1, V)
 V = BLV(A, 3)
 ( )=ASM(-1, V)
 V = BLV(A, 5)
 ( )=ASM(0, V)
-(PA) = LAD(A, 8)
+(PA) = LAD(A, 1)
 CZYTAJ Z BEBNA OD PA : V
-( )=ASM(1, V)
-(L, N, XB) = RFL(A, 2)
-( )=ASM(9, L)
+( )=ASM(35, V)
+(XB, L, N) = RFL(A, 2)
+( )=ASM(18, L)
 ( )=ASM(3, N)
 K) DO SORTOWANIA NULL JEST PONIZEJ KAZDEJ WARTOSCI
 ( )=DBQ(FLG())
@@ -296,13 +289,13 @@ V = FNL(IM, 5)
 V = FNL(IM, 2)
 ( )=ASM(0, V)
 (E) = PKO(FLG(), IM, A)
-(L, N, XB) = RFL(A, 3)
-( )=ASM(0, N)
+V = BLV(A, 3)
+( )=ASM(-1, V)
 V = BLV(A, 5)
 ( )=ASM(0, V)
-(L, N, XB) = RFL(A, 2)
-( )=ASM(9, L)
-K) OSTATNI BOOL NULL (C), A I B SA: WPIS C JAK WPIS NAME, ZA SLOWEM BOOLI
+(XB, L, N) = RFL(A, 2)
+( )=ASM(18, L)
+K) OSTATNI BOOL NULL (C), A I B SA
 PISZ NA BEBEN OD 7552+3 : ONE
 PISZ NA BEBEN OD 7552+5 : THR
 (E) = PKO(FLG(), IM, A)
@@ -312,16 +305,19 @@ V = BLV(A, 3)
 ( )=ASM(0, V)
 V = BLV(A, 5)
 ( )=ASM(-1, V)
-(L, N, XB) = RFL(A, 5)
-( )=ASM(9, L)
-K) WSZYSTKIE BOOLE NULL: SLOWA BOOLI NIE MA, NAME OD L = 8
+(XB, L, N) = RFL(A, 2)
+( )=ASM(18, L)
+K) WSZYSTKIE BOOLE NULL: SLOWO BOOLI ZEROWE, NAME BEZ ZMIAN
 PISZ NA BEBEN OD 7552+1 : THR
 PISZ NA BEBEN OD 7552+3 : THR
 (E) = PKO(FLG(), IM, A)
 V = BLV(A, 1)
 ( )=ASM(-1, V)
-(L, N, XB) = RFL(A, 2)
-( )=ASM(8, L)
+(PA) = LAD(A, 1)
+CZYTAJ Z BEBNA OD PA : V
+( )=ASM(0, V)
+(XB, L, N) = RFL(A, 2)
+( )=ASM(18, L)
 ( )=ASM(3, N)
 ( )=WIM(IM)
 WROC

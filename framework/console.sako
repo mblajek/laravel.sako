@@ -413,6 +413,9 @@ LINIA
 82) WROC
 K) ABOUT: SAKOSAN ABOUT -- JAK PHP ARTISAN ABOUT
 PODPROGRAM : ( )=ABT(X)
+CALKOWITE : RWRD, LROW
+RWRD = 41
+LROW = 1397
 CALKOWITE : X, CNT, DN, I, W, USED, TB, TR, FREE
 BLOK (20) : TB, TR
 GDY X = 1 : 90, INACZEJ 91
@@ -423,12 +426,14 @@ WROC
 TR(=I) = 0
 USED = 0
 I = 0
-K) TB: OBIEKTY TABELI (GLOWY), TR: WSZYSTKIE JEJ WIERSZE (GLOWY I KONTYNUACJE -T)
-1) CZYTAJ Z BEBNA OD 8192+64◊I : W
+K) TB: OBIEKTY TABELI (GLOWY), TR: WSZYSTKIE JEJ WIERSZE (GLOWY I KONTYNUACJE, SLOWO 0 Z MINUSEM)
+1) CZYTAJ Z BEBNA OD 8192+RWRD◊I : W
 GDY W = 0 : 4, INACZEJ 2
 2) USED = USED + 1
-GDY W > 0 : 3, INACZEJ 32
-32) W = 0 - W
+GDY W > 0 : 30, INACZEJ 32
+30) W = DIV(W, 65536)
+SKOCZ DO 3
+32) W = DIV(0-W, 65536)
 GDY W > 20 : 4, INACZEJ 33
 33) TR(W) = TR(W) + 1
 SKOCZ DO 4
@@ -436,7 +441,7 @@ SKOCZ DO 4
 31) TB(W) = TB(W) + 1
 TR(W) = TR(W) + 1
 4) I = I + 1
-GDY I > 895 : 5, INACZEJ 1
+GDY I > LROW : 5, INACZEJ 1
 5) CZYTAJ Z BEBNA OD 1 : CNT
 CZYTAJ Z BEBNA OD 9 : DN
 LINIA
@@ -487,7 +492,7 @@ Size ................................................................ 65536 word
 LINIA
 SPACJA 2
 TEKST
-Rows ............................................................ 896 x 64 words
+Rows ........................................................... 1398 x 41 words
 LINIA
 SPACJA 2
 TEKST
@@ -497,7 +502,7 @@ LINIA
 SPACJA 2
 TEKST
 Free Rows ...........................................................
-FREE = 896 - USED
+FREE = 1398 - USED
 DRUKUJ (8) : FREE
 LINIA
 *) GDY TB(I) > 0 : 10, INACZEJ 11

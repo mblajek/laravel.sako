@@ -2,7 +2,7 @@ K) ================================================================
 K) LARAVEL SAKO -- ROZDZIAL 2: MIGRACJE (MIGRATE, MIGRATE:FRESH, MIGRATE:STATUS)
 K) AKCJA Z KONSOLI NA BEBNIE 97. FRAGMENTY Z DATABASE/MIGRATIONS (OWINIETE MIGRATOREM).
 K) ================================================================
-CALKOWITE : FRSH, MODE, Q, ZERO, ONE, TWO, MMOD, BT, MRUN, MRC()
+CALKOWITE : FRSH, MODE, Q, ZERO, ONE, TWO, MMOD, BT, MRUN, MRC(), OFM()
 ZERO = 0
 ONE = 1
 FRSH = 0
@@ -25,7 +25,7 @@ GDY Q = 2 : 202, INACZEJ 201
 201) GDY Q = 3 : 203, INACZEJ 206
 K) PRZERWANA ZMIANA KOLUMNY (BEBEN 312): TABELA W POL PRZEPISANA, MIGRATE NIE RUSZA
 206) CZYTAJ Z BEBNA OD 312 : Q
-GDY Q > 0 : 207, INACZEJ 208
+GDY Q > 0 : 207, INACZEJ 2070
 207) LINIA
 SPACJA 2
 TEKST
@@ -34,6 +34,19 @@ LINIA
 SPACJA 9
 TEKST
 Restore the drum from database/backups (sakosan saves one before every migrate) or run migrate:fresh.
+LINIA 2
+SKOCZ DO 999
+K) BEBEN Z WIERSZAMI SPRZED V3 (64 SLOWA): TA WERSJA ICH JESZCZE NIE PRZEPISUJE (KROK 5 W
+K) TYPY-I-FORMAT-WIERSZA.MD 9.14), WIEC MIGRATE NICZEGO NIE RUSZA; MIGRATE:FRESH CZYSCI WSZYSTKO
+2070) GDY OFM(Q) = 1 : 2071, INACZEJ 208
+2071) LINIA
+SPACJA 2
+TEKST
+ERROR  The drum rows are in row format v2 (64 words), and this version reads row format v3.
+LINIA
+SPACJA 9
+TEKST
+This version cannot convert them yet. Restore a drum from database/backups or run migrate:fresh.
 LINIA 2
 SKOCZ DO 999
 202) MMOD = 2
