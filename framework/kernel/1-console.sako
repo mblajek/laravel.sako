@@ -40,11 +40,14 @@ K) #INCLUDE routes/console.sako
 
 CALKOWITE : SMM(), SMD(), SMF()
 CALKOWITE : SMT(), SRL()
+CALKOWITE : SDZ(), SDT()
 ( )=CMD(SMM(), MMG())
 ( )=CMD(SMD(), MMD())
 ( )=CMD(SMF(), MFC())
 ( )=CMD(SMT(), MSC())
 ( )=CMD(SRL(), RLC())
+( )=CMD(SDZ(), DRC())
+( )=CMD(SDT(), DRT())
 K) ---------------- PO PRZEBIEGU ----------------
 GDY MODE = 5 : 670, INACZEJ 671
 671) GDY MODE = 3 : 690, INACZEJ 672

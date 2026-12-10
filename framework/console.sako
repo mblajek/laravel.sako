@@ -145,6 +145,125 @@ TEKST
 INFO  Application is now in maintenance mode.
 LINIA 2
 WROC
+K) DRC: DATABASE:RESIZE -- GEOMETRIA PULI NA BEBNIE NA TE ZE STALYCH KODU (PO ZMIANIE ROZMIARU BEBNA
+K) W KODZIE I W SAKO.INI), PRZEDTEM KOPIA NA TASMIE B
+PODPROGRAM : ( )=DRC(X)
+CALKOWITE : RCNT
+RCNT = 1428
+CALKOWITE : X, E, R, ZERO, ONE, FOUR, RC
+GDY X = 1 : 90, INACZEJ 1
+90) TEKST
+Resize the drum's row pool to the drum size of this build
+WROC
+1) ZERO = 0
+(E, R) = DRZ(ZERO)
+LINIA
+SPACJA 3
+GDY E = 0 : 2, INACZEJ 3
+2) FOUR = 4
+( )=DBK(FOUR)
+ONE = 1
+(E, R) = DRZ(ONE)
+SPACJA 3
+TEKST
+INFO  Drum resized:
+SPACJA 1
+RC = RCNT
+( )=PDG(RC, 1)
+SPACJA 1
+TEKST
+rows of 41 words.
+SKOCZ DO 9
+3) GDY E = 1 : 4, INACZEJ 5
+4) TEKST
+INFO  The drum already has this size.
+SKOCZ DO 9
+5) GDY E = 2 : 6, INACZEJ 7
+6) TEKST
+ERROR  The drum rows are in an older row format. Run ./sakosan migrate first.
+SKOCZ DO 9
+7) TEKST
+ERROR  The drum has
+SPACJA 1
+( )=PDG(R, 1)
+SPACJA 1
+TEKST
+rows and this build fewer: a smaller drum is not supported (sako.rs cut off the rest).
+LINIA
+SPACJA 9
+TEKST
+Build with the old drum size again; database:restore brings back a backup from tape B.
+9) LINIA 2
+WROC
+K) DRT: DATABASE:RESTORE [N] -- KOPIA N-TA OD KONCA (1 = OSTATNIA, DOMYSLNIE) Z TASMY B NA BEBEN
+PODPROGRAM : ( )=DRT(X)
+CALKOWITE : X, N, E, S, HB, D, SS, SEP, R, ARG()
+BLOK (7) : HB
+GDY X = 1 : 90, INACZEJ 1
+90) TEKST
+Restore the drum from a backup on tape B (1 = the last one)
+WROC
+1) N = ARG(1)
+GDY N = 0 : 11, INACZEJ 12
+11) N = 1
+12) (E, S) = DRS(N, *HB)
+LINIA
+SPACJA 3
+GDY E = 0 : 2, INACZEJ 3
+2) TEKST
+INFO  Drum restored from tape B, reel
+SPACJA 1
+( )=PDG(S, 1)
+TEKST
+: the backup before
+SPACJA 1
+R = HB(5)
+SKOCZ WEDLUG R : 29, 21, 22, 23, 24
+21) TEKST
+migrate
+SKOCZ DO 29
+22) TEKST
+migrate:fresh
+SKOCZ DO 29
+23) TEKST
+converting rows to row format v3
+SKOCZ DO 29
+24) TEKST
+database:resize
+29) SPACJA 1
+TEKST
+at
+SPACJA 1
+PISZ NA BEBEN OD 7 : HB(2), HB(3)
+CZYTAJ Z BEBNA OD 7 : T
+SS = 0
+PISZ NA BEBEN OD 7 : SS, SS
+D = ENT(T/86400.)
+SS = ENT(T - D◊86400.)
+SEP = 32
+( )=PDT(D, SS, SEP)
+TEKST
+.
+SKOCZ DO 9
+3) GDY E = 1 : 4, INACZEJ 5
+4) TEKST
+ERROR  There is no backup
+SPACJA 1
+( )=PDG(N, 1)
+SPACJA 1
+TEKST
+on tape B.
+SKOCZ DO 9
+5) TEKST
+ERROR  That backup is from a drum of
+SPACJA 1
+D = HB(1)
+( )=PDG(D, 1)
+SPACJA 1
+TEKST
+words, this build has another drum size.
+9) LINIA 2
+WROC
 PODPROGRAM : ( )=UPC(X)
 CALKOWITE : X, ZERO
 GDY X = 1 : 90, INACZEJ 1
