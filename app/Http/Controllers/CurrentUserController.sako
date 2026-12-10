@@ -8,8 +8,7 @@ CALKOWITE : BUSR, MAUI, MTUI
 BUSR = 5
 MAUI = 1
 MTUI = 4
-CALKOWITE : M(), A, R, U, BA, USR(), TSK(), ADM(), B, N, L
-BLOK (1397) : L
+CALKOWITE : M(), A, R, U, BA, USR(), TSK(), ADM(), B, N
 CZYTAJ Z BEBNA OD BUSR : U
 (BA) = FND(USR(), U)
 (B) = HON(ADM(), MAUI, U)
@@ -25,8 +24,8 @@ SKOCZ DO 3
 ,"isAdmin":false
 3) TEKST
 ,"tasks":
-(*L, N) = HMN(TSK(), MTUI, U)
-( )=JAR(TSK(), *L, N)
+(N) = HMN(TSK(), MTUI, U)
+( )=JBA(TSK(), N)
 TEKST
 }}
 LINIA

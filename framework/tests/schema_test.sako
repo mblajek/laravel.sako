@@ -75,11 +75,11 @@ WROC
 1) *) P(I) = 97 + I
 POWTORZ : I=0(1)7
 S1 = 1234
-S2 = 5678
+S2 = 1582
 CST = 2
 (*H1) = HSH(*P, 8, S1, S2, CST)
 (*H2) = HSH(*P, 8, S1, S2, CST)
-S2 = 5679
+S2 = 1583
 (*H3) = HSH(*P, 8, S1, S2, CST)
 SAME = 1
 *) GDY H1(I) = H2(I) : 2, INACZEJ 3
@@ -102,7 +102,7 @@ WROC
 Z = 0
 T = 1800000000.
 PISZ NA BEBEN OD 88 : T
-*) PISZ NA BEBEN OD 5952+4◊I : Z, Z, Z, Z
+*) PISZ NA BEBEN OD 1856+4◊I : Z, Z, Z, Z
 POWTORZ : I=0(1)31
 KEY = 5000001
 *) (K) = RHT(KEY)
@@ -136,7 +136,7 @@ WROC
 Z = 0
 (B) = MLB(Z)
 ( )=ASM(0, B)
-IM = 7040
+IM = 2944
 (OD) = FOF(MRC(), 1)
 (OT) = FOF(MRC(), 2)
 (OB) = FOF(MRC(), 3)
@@ -192,7 +192,7 @@ K) KLUCZ TRASY ADMINA TO USER_ID (NAGLOWEK, POLE 3): WIERSZ ADMINS PO ID UZYTKOW
 F = 2
 ( )=SCH(USR(), F)
 ( )=SCH(ADM(), F)
-IM = 7040
+IM = 2944
 ( )=IMS(ADM(), IM)
 (OFF) = FOF(ADM(), 1)
 V = 7

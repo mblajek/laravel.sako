@@ -35,7 +35,7 @@ OK = 1
 ( )=ASM(0, SRW(0))
 WROC
 PODPROGRAM : ( )=TUD(X)
-CALKOWITE : X, V, S, L, I
+CALKOWITE : X, V, S, L, I, NS
 BLOK (499) : V
 TABLICA (8) : S
 PROC=37 C=67 PIEC=53 PROC=37 OSIEM=56 DWA=50 A=97 PLUS=43 B=98
@@ -44,8 +44,9 @@ GDY X = 0 : 90, INACZEJ 1
 90) TEKST
 url decoding turns %C5%82 into one letter and + into a space
 WROC
-K) BAJTY JAK W ZADANIU: NA BEBNIE OD 1024
-1) PISZ NA BEBEN OD 1024 : *S
+K) BAJTY JAK W ZADANIU: NA BEBNIE W BUFORZE, PO 3 W SLOWIE
+1) NS = 9
+( )=PRQ(*S, NS)
 (L) = URD(0, 9, *V, 499)
 ( )=ASM(4, L)
 ( )=ASM(322, V(0))
@@ -113,7 +114,7 @@ UTF-24 text keeps any code point, bytes pack three per word
 WROC
 1) F = 2
 ( )=SCH(USR(), F)
-IM = 7040
+IM = 2944
 ( )=IMS(USR(), IM)
 K) POLA TEKSTOWE NAJPIERW W OBRAZIE, WIERSZ POWSTAJE Z NIEGO (CREATE_ROW), CZYTA SIE Z WIERSZA
 K) IMIE (UTF-24): ZNAK SPOZA BMP (U+1F600) I POLSKA LITERA
@@ -178,7 +179,7 @@ bytes are binary-safe: 0 and 128 at a word start, runs of zeros, zero words at t
 WROC
 1) F = 2
 ( )=SCH(USR(), F)
-IM = 7040
+IM = 2944
 TY = 6
 (OFF) = FOF(USR(), F)
 P = 0
@@ -214,7 +215,7 @@ P = P + 2 + N
 SKOCZ DO 2
 9) WROC
 PODPROGRAM : ( )=TJS(X)
-CALKOWITE : X, V, S, Q, L, I, N
+CALKOWITE : X, V, S, Q, L, I, N, NS
 BLOK (499) : V
 TABLICA (44) : S
 CUDZ=34 BS=92 U=117 D=68 OSIEM=56 TRZY=51 D=68 BS=92 U=117 D=68 E=69 ZERO=48 ZERO=48 CUDZ=34
@@ -226,8 +227,9 @@ GDY X = 0 : 90, INACZEJ 1
 90) TEKST
 a JSON surrogate pair is one character, a lone surrogate becomes U+FFFD
 WROC
-K) BAJTY JAK TRESC ZADANIA: NA BEBNIE OD 1024
-1) PISZ NA BEBEN OD 1024 : *S
+K) BAJTY JAK TRESC ZADANIA: NA BEBNIE W BUFORZE, PO 3 W SLOWIE
+1) NS = 45
+( )=PRQ(*S, NS)
 N = 45
 (Q, L) = JST(0, N, *V)
 ( )=ASM(1, L)

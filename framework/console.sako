@@ -50,7 +50,7 @@ SKOCZ DO 43
 41) K = I
 GDY K > 63 : 411, INACZEJ 43
 411) K = 63
-43) CZYTAJ Z BEBNA OD 6080 : NL, *NS
+43) CZYTAJ Z BEBNA OD 1984 : NL, *NS
 SAME = 1
 GDY NL = K : 44, INACZEJ 45
 44) GDY K > 0 : 441, INACZEJ 47
@@ -63,7 +63,7 @@ SKOCZ DO 47
 ( )=PCH(NS(I))
 POWTORZ : I=0(1)K-1
 LINIA
-PISZ NA BEBEN OD 6080 : K, *NS
+PISZ NA BEBEN OD 1984 : K, *NS
 47) SPACJA 2
 *) ( )=PCH(MVL(S(), 11+I))
 POWTORZ : I=0(1)L-1
@@ -224,12 +224,13 @@ LINIA
 WROC
 K) ARG: K-TY ARGUMENT KOMENDY JAKO LICZBA CALKOWITA (0 GDY BRAK)
 PODPROGRAM : ARG(K)
-CALKOWITE : ARG, K, B, N, I, C, J, V, IN
+CALKOWITE : ARG, K, B, N, I, C, J, V, IN, RQB()
 BLOK (511) : B
-CZYTAJ Z BEBNA OD 1024 : *B
 CZYTAJ Z BEBNA OD 82 : N
-GDY N > 511 : 11, INACZEJ 12
+GDY N > 511 : 11, INACZEJ 13
 11) N = 511
+13) *) B(I) = RQB(I)
+POWTORZ : I=0(1)N
 12) J = 0
 IN = 0
 V = 0
@@ -413,11 +414,12 @@ LINIA
 82) WROC
 K) ABOUT: SAKOSAN ABOUT -- JAK PHP ARTISAN ABOUT
 PODPROGRAM : ( )=ABT(X)
-CALKOWITE : PSTA, RWRD, RTAG, LROW
-PSTA = 8192
+CALKOWITE : PSTA, RWRD, RTAG, LROW, RCNT
+PSTA = 4096
 RWRD = 41
 RTAG = 262144
-LROW = 1397
+LROW = 1427
+RCNT = 1428
 CALKOWITE : X, CNT, DN, I, W, USED, TB, TR, FREE
 BLOK (20) : TB, TR
 GDY X = 1 : 90, INACZEJ 91
@@ -494,7 +496,11 @@ Size ................................................................ 65536 word
 LINIA
 SPACJA 2
 TEKST
-Rows ........................................................... 1398 x 41 words
+Rows ...........................................................
+DRUKUJ (4) : RCNT
+SPACJA 1
+TEKST
+x 41 words
 LINIA
 SPACJA 2
 TEKST
@@ -504,7 +510,7 @@ LINIA
 SPACJA 2
 TEKST
 Free Rows ...........................................................
-FREE = 1398 - USED
+FREE = RCNT - USED
 DRUKUJ (8) : FREE
 LINIA
 *) GDY TB(I) > 0 : 10, INACZEJ 11
