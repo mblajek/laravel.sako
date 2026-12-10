@@ -1,7 +1,9 @@
 # Laravel SAKO: Apache + the sako.rs interpreter.
 FROM rust:1-trixie AS sako
 ARG SAKO_REPO=https://github.com/mblajek/sako.rs.git
-ARG SAKO_REF=master
+# sako.rs from a released tag that passed make test with this repository. 1.1.x stays
+# backward compatible with 1.0.0 and 1.2.0 breaks compatibility: bump within 1.0-1.1, after make test.
+ARG SAKO_REF=v1.0.0
 RUN git clone --depth 1 --branch "$SAKO_REF" "$SAKO_REPO" /src \
  && cd /src && cargo build --release -p sako-cli
 
