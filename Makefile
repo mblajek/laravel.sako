@@ -71,6 +71,7 @@ application: $(SOURCES) $(B)/flags
 	cat framework/*.sako framework/models/*.sako > $(B)/framework.sako
 	cat $(APP) > $(B)/app.sako
 	awk -f framework/cgi/names.awk $(B)/framework.sako $(B)/app.sako $(B)/migration-names.sako > $(B)/taken-names.sako
+	awk -f framework/cgi/models.awk framework/models/*.sako app/Models/*.sako > $(B)/upgrade-models.sako
 	awk -v stubs=$(B)/route-stubs.sako -v tpl=framework/kernel/3-http.sako -f framework/cgi/routes.awk \
 	    routes/api.sako > $(B)/http-chapters.sako
 	{ echo ROZDZIAL 0; awk -f framework/cgi/include.awk framework/kernel/0-entry.sako; \

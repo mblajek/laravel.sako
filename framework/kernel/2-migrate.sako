@@ -2,7 +2,7 @@ K) ================================================================
 K) LARAVEL SAKO -- ROZDZIAL 2: MIGRACJE (MIGRATE, MIGRATE:FRESH, MIGRATE:STATUS)
 K) AKCJA Z KONSOLI NA BEBNIE 97. FRAGMENTY Z DATABASE/MIGRATIONS (OWINIETE MIGRATOREM).
 K) ================================================================
-CALKOWITE : FRSH, MODE, Q, ZERO, ONE, TWO, MMOD, BT, MRUN, MRC(), OFM()
+CALKOWITE : FRSH, MODE, Q, ZERO, ONE, TWO, MMOD, BT, MRUN, UPE, MRC(), OFM()
 ZERO = 0
 ONE = 1
 FRSH = 0
@@ -36,21 +36,58 @@ TEKST
 Restore the drum from database/backups (sakosan saves one before every migrate) or run migrate:fresh.
 LINIA 2
 SKOCZ DO 999
-K) BEBEN Z WIERSZAMI SPRZED V3 (64 SLOWA): TA WERSJA ICH JESZCZE NIE PRZEPISUJE (KROK 5 W
-K) TYPY-I-FORMAT-WIERSZA.MD 9.14), WIEC MIGRATE NICZEGO NIE RUSZA; MIGRATE:FRESH CZYSCI WSZYSTKO
-2070) GDY OFM(Q) = 1 : 2071, INACZEJ 2072
-2072) ( )=WGM(Q)
-SKOCZ DO 208
-2071) LINIA
+K) BEBEN W INNYM UKLADZIE (OLD_FORMAT). WIERSZE V2 (64 SLOWA, MAPY V2.1): PRZEJSCIE NA V3 NA MIEJSCU
+K) (FRAMEWORK/UPGRADE.SAKO) DLA KAZDEGO MODELU Z TABELA, ZANIM MIGRATOR PRZECZYTA TABELE MIGRATIONS.
+K) STARSZY FORMAT, INNA GEOMETRIA ALBO ZA DUZO WIERSZY V2: ODMOWA, NIC NIE ZMIENIONE.
+2070) GDY OFM(Q) = 1 : 2073, INACZEJ 2072
+2073) (UPE) = UVB(Q)
+GDY UPE = 0 : 2074, INACZEJ 2078
+2078) GDY UPE = 2 : 2077, INACZEJ 2071
+2074) TEKST
+#OPERATOR BACKUP
+LINIA
+K) #INCLUDE bootstrap/cache/upgrade-models.sako
+CZYTAJ Z BEBNA OD 315 : UPE
+GDY UPE = 11 : 2076, INACZEJ 2075
+2075) ( )=UVE(Q)
+LINIA
 SPACJA 2
 TEKST
-ERROR  The drum has rows in another layout (row format v2, or another drum size than DRUM_WORDS).
+Converting rows to row format v3 .................................................. DONE
+LINIA
+SKOCZ DO 2072
+2076) LINIA
+SPACJA 2
+TEKST
+ERROR  Converting rows to row format v3 stopped: an object needs more rows than fit below the old ones.
 LINIA
 SPACJA 9
 TEKST
-This version cannot convert them yet. Restore a drum from database/backups or run migrate:fresh.
+The drum is half converted. Restore it from database/backups (sakosan saved one before this migrate).
 LINIA 2
 SKOCZ DO 999
+2077) LINIA
+SPACJA 2
+TEKST
+ERROR  Too many rows in row format v2 to convert in place: 99 fit below the old row pool.
+LINIA
+SPACJA 9
+TEKST
+Nothing was changed.
+LINIA 2
+SKOCZ DO 999
+2071) LINIA
+SPACJA 2
+TEKST
+ERROR  The drum has rows in another layout: an older row format, or another drum size than this version's.
+LINIA
+SPACJA 9
+TEKST
+Older formats: migrate with laravel.sako bad3009 first. Or restore a drum from database/backups, or run migrate:fresh.
+LINIA 2
+SKOCZ DO 999
+2072) ( )=WGM(Q)
+SKOCZ DO 208
 202) MMOD = 2
 FRSH = 2
 TEKST
