@@ -55,7 +55,7 @@ Albo otwórz http://localhost:7683/app, załóż konto i dodawaj zadania tam.
 - Testy w SAKO: `make test` (albo `./sakosan test`) dokleja `framework/tests` i `tests/Feature` do `./application-dev` z wbudowanym `sako-dev.ini` (osobny bęben `database/beben-dev.bin` i taśma `storage/logs/laravel-dev.tape`, jak `.env.testing`) i wypisuje wynik jak Pest (`PASS`, `✓`, `Failed asserting that 3 is identical to 4.`, `Tests: 13 passed (42 assertions)`).
 - Front bez zależności (`resources/`, kopiowane do `public/build` i podawane pod `/app`, po angielsku): każdy ekran ma swój adres (`/app?done=0`, `/app/users?sort=-tasksCount&page=2`, `/app/users/5`), działają wstecz i dalej, a logo prowadzi na stronę powitalną `/`. Logowanie i rejestracja, moje zadania ze statystykami, filtrami, edycją i opisem, zmiana hasła, ekran przerwy technicznej. Admin dostaje listę użytkowników (sortowanie po kolumnach, też po liczbie zadań, zadania do zrobienia i ich czas, filtry w nagłówkach, strony) i stronę użytkownika w układzie profilu z Jetstreamu: profil, rola admina, nowe hasło bez starego (tylko admin) i usunięcie konta. Formularze nie mają walidacji przeglądarki: błędy 422 przychodzą z SAKO i pokazują się przy polach.
 - Relacje: `hasMany`, `hasOne`, `belongsTo` i eager loading do JSON (`GET /api/user` zwraca użytkownika z `"tasks":[...]`).
-- Wspólna pula wierszy na bębnie (1398 × 41 słów) dla wszystkich tabel. Długie obiekty dokładają wiersze-kontynuacje, kiedy się nie mieszczą: `description` ma 400 znaków. Usunięty obiekt zwalnia wiersze, a id dalej rośnie (autoincrement). Zwolnione wiersze są zerowane, więc e-mail i hash hasła usuniętego użytkownika nie zostają w pliku bębna; skrócony tekst też nie zostawia za sobą ogona starej wartości i oddaje zbędne kontynuacje. Zapytania i `hasMany` zwracają wszystkie pasujące obiekty (najwyżej całą pulę); strona ma do 100.
+- Wspólna pula wierszy na bębnie (1428 × 41 słów na bębnie 64k) dla wszystkich tabel. Długie obiekty dokładają wiersze-kontynuacje, kiedy się nie mieszczą: `description` ma 400 znaków. Usunięty obiekt zwalnia wiersze, a id dalej rośnie (autoincrement). Zwolnione wiersze są zerowane, więc e-mail i hash hasła usuniętego użytkownika nie zostają w pliku bębna; skrócony tekst też nie zostawia za sobą ogona starej wartości i oddaje zbędne kontynuacje. Zapytania i `hasMany` zwracają wszystkie pasujące obiekty (najwyżej całą pulę); strona ma do 100.
 - Dwa typy tekstu. `TEKST` (typ 3) to tekst w dowolnym Unicode: w obrazie obiektu znak na 24-bitowe słowo (21 bitów mieści cały Unicode, z emoji), na bębnie UTF-8, więc pole mieści dokładnie N znaków, nigdy nie zawodzi na nietypowych znakach, a znak ASCII zajmuje trzecią część słowa. `BAJTY` (typ 6) trzyma znaki 0–255: na e-maile, kody i tokeny (`users.email`); inny znak to 422 z komunikatem reguły `ascii` Laravela (`… must only contain single-byte alphanumeric characters and symbols.`). Oba są binary-safe, łącznie z `\u0000` (JSON wypisuje go z powrotem jako `\u0000`): na bębnie bajty idą po trzy w słowie, słowo 24-bitowe to znak i 23 bity, więc `128 0 0` i `0 0 0` dałyby to samo słowo 0 (bęben trzyma −0 jako +0), a po słowie zerowym następny bajt mówi, które to było (1 albo 2). Zwykły tekst nie ma słów zerowych, więc nic go to nie kosztuje. Kodek bajtów (`PUT_BYTES`, `NEXT_BYTE`, `NEXT_CHAR`) i przepakowanie UTF-8 ↔ UTF-24 są w `framework/text.sako`; log pakuje ścieżkę starszym `PACK_BYTES`.
 - Napisy w JSON przyjmują cały Unicode: 4-bajtowe UTF-8 i `\uXXXX`, z parami zastępczymi (`\ud83d\ude80` → 🚀); surogat bez pary staje się U+FFFD, jak w `TextDecoder` przeglądarki.
 - Komendy aplikacji (`routes/console.sako`, jak `routes/console.php`): `./sakosan app:users`, `./sakosan app:admin <id> [--revoke]`.
@@ -155,7 +155,7 @@ CALKOWITE : TSK(), LGN(), LGO(), CUR(), PWD(), PUB(), ATH(), SLF(), TOW()
 ( )=DBQ(M())              K) Task::query()
 ( )=DBW(3, 3, 60.)        K) ->where('minutes', '<=', 60) OP: 1 = 2 < 3 <= 4 > 5 >= 6 <>
 ( )=DBO(2, 1)             K) ->orderBy('done')            1 rosnąco, 2 malejąco
-(*L, N) = DBG(0, 1398)    K) ->get(): adresy obiektów na bębnie (najwyżej cała pula)
+(*L, N) = DBG(0, 1428)    K) ->get(): adresy obiektów na bębnie (najwyżej cała pula)
 ```
 
 Modelu nie da się zapisać jako liczby, więc `DBQ` zapisuje na bębnie numer tabeli i układ pól. Dalsze kroki potrzebują już tylko liczb. Tekst jest porównywany po pierwszych 3 znakach w polskiej kolejności alfabetu, bez wielkości liter (A, Ł, Z, jak `utf8mb4_polish_ci`), a sortowanie jest stabilne. Bool porównuje się jako 0 albo 1, czas w tickach od 1970, data jako jej dzień od 1970, a decimal w setnych, więc warunek na decimalu pisany w kodzie bierze setne (`->where('price', '<=', 12.5)` to `1250.`); `?filter[price]=12.5` i `?filter[due_on]=2026-12-24` przeliczają same.
@@ -201,35 +201,36 @@ Bycie adminem to sprawa aplikacji, nie frameworka: przykład ma tabelę `admins`
 | 312 | zmiana kolumny przepisuje tę tabelę (zostaje, gdy przepisywanie przerwano) |
 | 313–315 | błąd migracji: znak albo potrzebne wiersze (albo numer tabeli), id wiersza albo wolne wiersze, powód (1–5, 7 i 8 zmiana kolumny, 6 numer tabeli spoza 1–20) |
 | 317–320 | migrator: wykonać migrację, tryb, liczba oczekujących, batch tego uruchomienia |
-| 5120 | jawne hasło do `Hash::make` po walidacji; zerowane po żądaniu |
 | 5, 6 | zalogowany użytkownik i jego sesja (z tokenu), 0 = gość |
 | 10–14 | metoda, obsłużone, id, zasób pasuje (405), tryb |
 | 20–61 | nazwa zasobu z URI |
 | 80, 82 | początek i koniec treści |
 | 100–300 | ścieżka |
-| 5632–5951 | stan query buildera: tabela, warunki (do 8), układ pól (do 40), teksty do filtrów (do 4) |
-| 5952–6079 | rate limiter: 32 klucze (użytkownik, IP gościa, 5000000+id dla prób logowania), licznik, początek okna |
-| 6144–6842 | eager loading: `hasOne` dla każdego wiersza puli, dwa 12-bitowe wpisy w słowie (numer wiersza dziecka + 1) |
-| 5200–5619 | format wiersza v3: mapa każdej tabeli (21 słów, pisze ją `migrate`): wersja i to, gdzie w wierszach leży każde pole, z rodzajem (wartość, bool, indeks) |
-| 7040–7551 | drugi obraz obiektu (zmiana obiektu, sesje, migracje) |
-| 7552–7615 | słowo statusu każdego pola drugiego obrazu obiektu (2: null, 4: zmienione przez update) |
-| 7616–7679 | pola wyliczane w tym żądaniu (`withCount`/`withSum`): słowo J to tabela, której pole J wyliczono |
-| 7680–7935 | wolne |
-| 7936–8103 | klucze obce tabel (odświeżane przy każdym `migrate`) |
-| 8104–8191 | liczniki testów (tylko `./application-dev`) |
+| 1536–1855 | stan query buildera: tabela, warunki (do 8), układ pól (do 40), teksty do filtrów (do 4) |
+| 1856–1983 | rate limiter: 32 klucze (użytkownik, IP gościa, 5000000+id dla prób logowania), licznik, początek okna |
+| 2048–2761 | eager loading: `hasOne` dla każdego wiersza puli, dwa 12-bitowe wpisy w słowie (numer wiersza dziecka + 1) |
+| 1104–1523 | format wiersza v3: mapa każdej tabeli (21 słów, pisze ją `migrate`): wersja i to, gdzie w wierszach leży każde pole, z rodzajem (wartość, bool, indeks) |
+| 2944–3455 | drugi obraz obiektu (zmiana obiektu, sesje, migracje) |
+| 3456–3519 | słowo statusu każdego pola drugiego obrazu obiektu (2: null, 4: zmienione przez update) |
+| 3520–3583 | pola wyliczane w tym żądaniu (`withCount`/`withSum`): słowo J to tabela, której pole J wyliczono |
+| 3584, 3585 | geometria puli, zapisuje ją `migrate`: rozmiar bębna i liczba wierszy (inna niż stałe w kodzie: 503 i `migrate` odmawia, jak przy starych wierszach) |
+| 2762–2943, 3586–3839 | wolne (zapas na rozwój aplikacji) |
+| 3840–4007 | klucze obce tabel (odświeżane przy każdym `migrate`) |
+| 4008–4095 | liczniki testów (tylko `./application-dev`) |
 | 400–463 | słowo statusu każdego pola obiektu z żądania: 1 przysłane, 2 null, 4 × (błąd walidacji − 4220) |
 | 512–1023 | obiekt z żądania, obraz obiektu; zerowany po żądaniu |
-| 1024–5119 | bajty żądania; zerowane po żądaniu |
-| 6080–6143 | konsola: bieżąca przestrzeń nazw przy liście komend |
+| 1024–1088 | jawne hasło dla `Hash::make` po walidacji (długość i do 64 znaków); zerowane po żądaniu |
+| 1984–2047 | konsola: bieżąca przestrzeń nazw przy liście komend |
 | 7, 8 | zawsze 0 (odczyt pola z wiersza, którego jeszcze nie ma) |
 | 340+T, 360+T | tabela T istnieje, następne id tabeli T (1 users, 2 sessions, 3+ aplikacja, 20 migrations) |
-| 8192–65509 | pula 1398 wierszy po 41 słów, wspólna dla wszystkich tabel |
+| 4096–62643 | pula 1428 wierszy po 41 słów, wspólna dla wszystkich tabel (na bębnie 64k; pula i bufor wynikają z rozmiaru bębna, co do którego kod i `sako.ini` muszą się zgadzać) |
+| 62644–65535 | bufor, 2 słowa na wiersz puli, używany tylko w trakcie żądania: bajty żądania po trzy w słowie (zerowane po żądaniu), dwie tablice sortowania zapytania, znaczniki usuwania, lista `hasMany` |
 
-Obraz obiektu (obiekt z żądania pod 512, drugi pod 7040) ma stałe przesunięcia: `[tabela, (nieużywane), pole 0 (id), pole 1, …]`, a to, co znaczy wartość pola (przysłane, null), mówią słowa statusu obrazu (słowo na pole zamiast masek 2^J, które kończyły się na 23 polach; model może mieć teraz do 40 pól, tyle mieści układ pól query buildera); CALKOWITE 1 słowo, ULAMKOWE 2, CZAS 2 (dzień, tick), BOOL 1 (0 albo 1), DATA 1, DECIMAL 2 (setne), hash hasła 7, TEKST 1 + długość (znak na słowo), BAJTY 1 + długość (bajt na słowo). W puli obiekt to wiersz v3: z obrazu pakuje go `PACK_OBJECT`, a rozpakowuje `UNPACK_OBJECT`. Zaczyna się od części stałej pod stałymi przesunięciami: id, liczby NOT NULL (najpierw 2-słowowe), boole po dwa bity, jedenaście w słowie (`00` null, `10` false, `11` true), potem indeks każdego innego pola i indeks końca. Indeks to adres bajtu (3 × słowo + bajt), więc długość pola to następny indeks minus jego własny, a długość 0 to null. Dalej leżą dane tych pól: liczby nullable i jeden strumień bajtów, w którym jedno za drugim idą wszystkie pola tekstu (UTF-8), hashe haseł (19 bajtów) i pola bajtów. Nic nie zajmuje miejsca, którego nie używa: ani pole nullable z wartością null, ani pusty tekst, ani dopełnienie między polami. Część stała musi się zmieścić w pierwszym wierszu (40 słów), co sprawdza `Schema::create`. Jedno pole czyta się bez przechodzenia po modelu (`ROW_FIELD`): to, gdzie leży każde pole każdej tabeli, mówi mapa na bębnie (5200–5619), którą pisze `migrate`, z rodzajem pola (wartość, bool, indeks) i przesunięciem. Bębny ze starszymi wierszami (64-słowowe wiersze formatu v2 albo jeszcze starsze) dostają na każde żądanie HTTP 503 z „Run ./sakosan migrate”, a `migrate` ich nie rusza; ta wersja jeszcze ich nie przepisuje.
+Obraz obiektu (obiekt z żądania pod 512, drugi pod 2944) ma stałe przesunięcia: `[tabela, (nieużywane), pole 0 (id), pole 1, …]`, a to, co znaczy wartość pola (przysłane, null), mówią słowa statusu obrazu (słowo na pole zamiast masek 2^J, które kończyły się na 23 polach; model może mieć teraz do 40 pól, tyle mieści układ pól query buildera); CALKOWITE 1 słowo, ULAMKOWE 2, CZAS 2 (dzień, tick), BOOL 1 (0 albo 1), DATA 1, DECIMAL 2 (setne), hash hasła 7, TEKST 1 + długość (znak na słowo), BAJTY 1 + długość (bajt na słowo). W puli obiekt to wiersz v3: z obrazu pakuje go `PACK_OBJECT`, a rozpakowuje `UNPACK_OBJECT`. Zaczyna się od części stałej pod stałymi przesunięciami: id, liczby NOT NULL (najpierw 2-słowowe), boole po dwa bity, jedenaście w słowie (`00` null, `10` false, `11` true), potem indeks każdego innego pola i indeks końca. Indeks to adres bajtu (3 × słowo + bajt), więc długość pola to następny indeks minus jego własny, a długość 0 to null. Dalej leżą dane tych pól: liczby nullable i jeden strumień bajtów, w którym jedno za drugim idą wszystkie pola tekstu (UTF-8), hashe haseł (19 bajtów) i pola bajtów. Nic nie zajmuje miejsca, którego nie używa: ani pole nullable z wartością null, ani pusty tekst, ani dopełnienie między polami. Część stała musi się zmieścić w pierwszym wierszu (40 słów), co sprawdza `Schema::create`. Jedno pole czyta się bez przechodzenia po modelu (`ROW_FIELD`): to, gdzie leży każde pole każdej tabeli, mówi mapa na bębnie (5200–5619), którą pisze `migrate`, z rodzajem pola (wartość, bool, indeks) i przesunięciem. Bębny ze starszymi wierszami (64-słowowe wiersze formatu v2 albo jeszcze starsze) dostają na każde żądanie HTTP 503 z „Run ./sakosan migrate”, a `migrate` ich nie rusza; ta wersja jeszcze ich nie przepisuje.
 
-Wiersz puli ma 41 słów. Słowo 0 to `T·65536 + adres następnego wiersza` w głowie obiektu tabeli T, to samo z minusem w kontynuacji i 0 w wolnym wierszu (adres 0 kończy łańcuch); id to słowo 1. Każdy wiersz łańcucha niesie 40 słów obiektu (swoje słowa 1–40), więc przesunięcie L leży w wierszu L/40 łańcucha, w słowie 1 + L mod 40 (`LAD`; `LAW` do zapisu dokłada pierwszy wolny wiersz, gdy łańcuch się kończy). Wiersze przybywają tylko na to, co zapisane: użytkownik zajmuje 1 wiersz, zadanie bez opisu 1, opis na 400 znaków około 4 (ASCII) do 7 (polskie litery).
+Wiersz puli ma 41 słów. Słowo 0 to `T·2¹⁸ + numer następnego wiersza` (1–1428, 0 kończy łańcuch) w głowie obiektu tabeli T, to samo z minusem w kontynuacji i 0 w wolnym wierszu; id to słowo 1. Każdy wiersz łańcucha niesie 40 słów obiektu (swoje słowa 1–40), więc przesunięcie L leży w wierszu L/40 łańcucha, w słowie 1 + L mod 40 (`LAD`; `LAW` do zapisu dokłada pierwszy wolny wiersz, gdy łańcuch się kończy). Wiersze przybywają tylko na to, co zapisane: użytkownik zajmuje 1 wiersz, zadanie bez opisu 1, opis na 400 znaków około 4 (ASCII) do 7 (polskie litery).
 
-Dlaczego 41 słów: najliczniejsze obiekty to zadania, a wiersz dobrano pod to, ile ich się zmieści (rozdział 9.13 specyfikacji w katalogu roboczym). W wierszu v3 (UTF-8, bez wpisów katalogu dla pól stałych i booli) użytkownik i większość zadań mieszczą się w jednym wierszu z 41 słów, pula ma 1398 wierszy zamiast 896, a przegląd całej puli trwa 1,56× tyle co dawniej. Długość jest nieparzysta, bo znacznik tabeli i dowiązanie dzielą słowo 0: kontynuacja niesie wtedy parzystą liczbę słów (40), więc liczba 2-słowowa od parzystego przesunięcia nigdy nie przechodzi przez granicę wiersza. 41 to też ukłon w stronę ZAM-41.
+Dlaczego 41 słów: najliczniejsze obiekty to zadania, a wiersz dobrano pod to, ile ich się zmieści (rozdział 9.13 specyfikacji w katalogu roboczym). W wierszu v3 (UTF-8, bez wpisów katalogu dla pól stałych i booli) użytkownik i większość zadań mieszczą się w jednym wierszu z 41 słów, pula ma 1428 wierszy zamiast 896, a przegląd całej puli trwa 1,59× tyle co dawniej. Długość jest nieparzysta, bo znacznik tabeli i dowiązanie dzielą słowo 0: kontynuacja niesie wtedy parzystą liczbę słów (40), więc liczba 2-słowowa od parzystego przesunięcia nigdy nie przechodzi przez granicę wiersza. 41 to też ukłon w stronę ZAM-41.
 
 ```
 wiersze (nr, typ, następny): (0, 1, -)                    Ada: cały użytkownik w jednym wierszu (e-mail w bajtach)
@@ -290,7 +291,7 @@ SAKO rozróżnia podprogramy po pierwszych 3 znakach nazwy, a zmienne po 4. To c
 
 ## Ograniczenia (na razie)
 
-- Cała baza to 1398 wierszy. `find` i zapytania przeglądają całą pulę (nie ma indeksów). Obiekt ma najwyżej 512 słów logicznie (tyle mieści obiekt z żądania), a treść żądania 4096 bajtów.
+- Cała baza to 1428 wierszy (na bębnie 64k). `find` i zapytania przeglądają całą pulę (nie ma indeksów). Obiekt ma najwyżej 512 słów logicznie (tyle mieści obiekt z żądania), a treść żądania 4096 bajtów.
 - Zapytanie: do 8 warunków, do 4 filtrów tekstowych po 39 znaków, model do 40 pól (opis tabeli ma 12 znaków nazwy). Klucze obce: do 3 na tabelę, w tabelach 1–20.
 - `make:migration` odwołuje się do modelu o nazwie z 3 pierwszych liter (`create_posts_table` → `POS`), bo schemat tabeli opisuje model. Bez takiego podprogramu odmawia (`The model function TAG does not exist`), zamiast zapisać migrację, która by się nie zbudowała; `make:model` pisze model razem z migracją.
 - Log trzyma 10 × 1000 wpisów (taśma H i 9 szpul na taśmie G); koniec zbioru trzeba znaleźć, czytając szpulę 0 do końca, bo `POSUN` za koniec taśmy to błąd.
