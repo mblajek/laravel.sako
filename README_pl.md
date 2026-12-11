@@ -267,7 +267,8 @@ docker/               Dockerfile (sako.rs z GitHuba + httpd:2.4), apache.conf, e
 sako.ini              konfiguracja maszyny, jak .env, wbudowywana w ./application
 sako-dev.ini          maszyna dev/testowa, jak .env.testing, wbudowywana w ./application-dev
 sakosan               artisan: operator (make build, bajty polecenia na wejście, pliki, make test)
-Makefile              make up, make build, make test
+sakostan.ini          maszyna sakostana (make stan): bez bębna i taśm
+Makefile              make up, make build, make test, make stan
 ```
 
 ## Własna aplikacja
@@ -283,6 +284,7 @@ make up                                  # Apache + sako w kontenerze, http://lo
 ./sakosan migrate
 make build                               # sakosan robi to też przed każdą komendą
 make test                                # bez sako na hoście build i testy idą w kontenerze
+make stan                                # sakostan: znaki spoza KW6, teksty K)◊T zgodne z liczbami
 ```
 
 Pola dopisujesz w modelu (`app/Models/Post.sako`), endpointy w `routes/api.sako`: `( )=APP(GET, POS(), IDX(), PUB())`. Żeby zacząć bez przykładu, usuń `app/Models/Task.sako` i `Admin.sako`, kontrolery, polityki i komendy w `app/`, migracje przykładu (zostaw `0001_01_01_000000_create_users_table`), trasy w `routes/api.sako` i `routes/console.sako`, `tests/Feature/TaskTest.sako` i pliki w `resources/`, potem `./sakosan migrate:fresh`. Bez przykładu build i testy frameworka dalej przechodzą.

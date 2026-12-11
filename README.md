@@ -276,7 +276,8 @@ docker/               Dockerfile (sako.rs from GitHub + httpd:2.4), apache.conf,
 sako.ini              the machine configuration, like .env, embedded in ./application
 sako-dev.ini          the dev/test machine, like .env.testing, embedded in ./application-dev
 sakosan               artisan: the operator (make build, command bytes on the input, files, make test)
-Makefile              make up, make build, make test
+sakostan.ini          the machine for sakostan (make stan): no drum, no tapes
+Makefile              make up, make build, make test, make stan
 ```
 
 ## Your own application
@@ -292,6 +293,7 @@ make up                                  # Apache + sako in a container, http://
 ./sakosan migrate
 make build                               # sakosan does it too, before every command
 make test                                # without sako on the host, build and test run in the container
+make stan                                # sakostan: characters outside KW6, K)◊T texts against their numbers
 ```
 
 Fields go into the model (`app/Models/Post.sako`), the endpoints into `routes/api.sako`: `( )=APP(GET, POS(), IDX(), PUB())`. To start without the example, delete `app/Models/Task.sako` and `Admin.sako`, the controllers, policies and commands in `app/`, the example's migrations (keep `0001_01_01_000000_create_users_table`), the routes in `routes/api.sako` and `routes/console.sako`, `tests/Feature/TaskTest.sako` and the files in `resources/`, then run `./sakosan migrate:fresh`. Without the example the build and the framework's tests still pass.

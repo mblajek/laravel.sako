@@ -32,7 +32,7 @@ SOURCES := $(shell find framework app routes database/migrations database/schema
 # The front end (served at /app): resources/views, js and css, copied to public/build like Vite's output
 ASSETS := $(wildcard resources/views/* resources/js/* resources/css/*)
 
-.PHONY: up down bash build test FORCE
+.PHONY: up down bash build test stan FORCE
 
 up:
 	APP_UID=$$(id -u) APP_GID=$$(id -g) docker compose up -d --build
@@ -46,7 +46,7 @@ bash:
 # No sako on the host (only Docker, as in the README): build and test run in the container, like
 # sakosan does. Inside the container sako is on the PATH, so the rules after "else" apply there.
 ifeq ($(shell command -v $(SAKO) 2>/dev/null),)
-build test:
+build test stan:
 	docker compose exec -T -u $$(id -u):$$(id -g) laravel make -s $@ SAKO_FLAGS='$(SAKO_FLAGS)'
 else
 build: application public/build
@@ -58,7 +58,27 @@ test: build
 	@$(SAKO) $(SAKO_FLAGS) -m sako-dev.ini -z application-dev $(B)/build-dev.sako
 	@echo TEST | ./application-dev | awk -v raw=1 -f framework/cgi/decode.awk | tee $(B)/test.out
 	@! grep -q ' failed' $(B)/test.out
+
+# sakostan (framework/kernel/stan.sako; KW6-TEKSTY-SAKOSTAN.md in the workspace) checks every SAKO
+# source for characters outside KW6 and every K)◊T text against the TABLICA numbers under it.
+# Input as in sako.rs 1.1.x: every byte a number on its own line, -1 at the end; each file comes
+# after a line with byte 0 and the file's name. Until 1.1.x, od and awk turn the files into numbers.
+stan: $(B)/sakostan
+	@for f in $(STAN_FILES); do printf '\000%s\n' "$$f"; cat "$$f"; done | od -An -v -tu1 | \
+	    awk '{ for (i = 1; i <= NF; i++) print $$i } END { print -1 }' | $(B)/sakostan | \
+	    awk -v raw=1 -f framework/cgi/decode.awk
 endif
+
+STAN_FILES = $(sort $(shell find framework app routes database tests -name '*.sako'))
+
+# A program of its own, built from the same framework sources as ./application (chapters.awk takes
+# only what the main program reaches), with its own machine: sakostan.ini has no drum.
+$(B)/sakostan: $(SOURCES) sakostan.ini $(B)/flags
+	@mkdir -p $(B)
+	cat framework/*.sako framework/models/*.sako > $(B)/stan-lib.sako
+	{ echo ROZDZIAL 0; cat framework/kernel/stan.sako; } > $(B)/stan-main.sako
+	awk -v mains=$(B)/stan-main.sako -f framework/cgi/chapters.awk $(B)/stan-lib.sako > $(B)/stan.sako
+	$(SAKO) $(SAKO_FLAGS) -m sakostan.ini -z $@ $(B)/stan.sako
 
 # the flags are part of the build: switching between -k and the interpreter rebuilds
 $(B)/flags: FORCE

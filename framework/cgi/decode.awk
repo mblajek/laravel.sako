@@ -1,6 +1,8 @@
 # Laravel SAKO: the application's output decoder (LC_ALL=C, bytes).
 # CGI headers pass unchanged (unless raw=1). In the body a "[" + number token
-# (from PCH: TEKST "[" and DRUKUJ (3)) is the Unicode character with that number, written as UTF-8.
+# (from PCH: TEKST "[" and DRUKUJ (3)) is the Unicode character with that number, written as UTF-8,
+# and "[" + a negative number (from PBT) is one raw byte. Under sako.rs 1.1.x every output byte
+# is a number on its own line, and this decoder shrinks to numbers -> bytes.
 function u8(c) {
     if (c == 0) return ""
     if (c < 128) return sprintf("%c", c)
@@ -11,8 +13,9 @@ function u8(c) {
 !raw && !body { print; if ($0 == "") body = 1; next }
 {
     s = $0; o = ""
-    while (match(s, /\[ *[0-9]+/)) {
-        o = o substr(s, 1, RSTART - 1) u8(substr(s, RSTART + 1, RLENGTH - 1) + 0)
+    while (match(s, /\[ *-?[0-9]+/)) {
+        t = substr(s, RSTART + 1, RLENGTH - 1) + 0
+        o = o substr(s, 1, RSTART - 1) (t < 0 ? sprintf("%c", -t) : u8(t))
         s = substr(s, RSTART + RLENGTH)
     }
     print o s
