@@ -56,7 +56,7 @@ test: build
 	@cat $(B)/chapters.sako $(B)/tests.sako > $(B)/mains-dev.sako
 	@awk -v mains=$(B)/mains-dev.sako -f framework/cgi/chapters.awk $(LIBS) $(TESTS) > $(B)/build-dev.sako
 	@$(SAKO) $(SAKO_FLAGS) -m sako-dev.ini -z application-dev $(B)/build-dev.sako
-	@echo TEST | ./application-dev | awk -v raw=1 -f framework/cgi/decode.awk | tee $(B)/test.out
+	@echo TEST | ./application-dev | awk -f framework/cgi/decode.awk | tee $(B)/test.out
 	@! grep -q ' failed' $(B)/test.out
 
 # sakostan (framework/kernel/stan.sako; KW6-TEKSTY-SAKOSTAN.md in the workspace) checks every SAKO
@@ -66,7 +66,7 @@ test: build
 stan: $(B)/sakostan
 	@for f in $(STAN_FILES); do printf '\000%s\n' "$$f"; cat "$$f"; done | od -An -v -tu1 | \
 	    awk '{ for (i = 1; i <= NF; i++) print $$i } END { print -1 }' | $(B)/sakostan | \
-	    awk -v raw=1 -f framework/cgi/decode.awk
+	    awk -f framework/cgi/decode.awk
 endif
 
 STAN_FILES = $(sort $(shell find framework app routes database tests -name '*.sako'))

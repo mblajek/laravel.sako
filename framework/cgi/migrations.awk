@@ -7,8 +7,9 @@
 #   ( )=MGE(YYMMDD, HHMMSS, Mnn())          record it in the migrations table, print DONE
 #   b) ...
 # Mnn is a generated subroutine printing the migration's name and the dots up to the
-# status column (none when the name reaches it). The old banner ("SPACJA 2", "TEKST", name right before an SCH call) is
-# dropped, since the migrator prints the name now. Labels: 7000 + 2k - 1 and 7000 + 2k.
+# status column (none when the name reaches it). The old banner ("SPACJA 2", "TEKST", name right
+# before an SCH call) is dropped, since the migrator prints the name now; make:migration no longer
+# writes it, but migrations made before may still have it. Labels: 7000 + 2k - 1 and 7000 + 2k.
 # Output: the fragment on stdout, the Mnn subroutines into the subs file.
 function sch(i) { return line[i] ~ /\( \)=SCH\([A-Z][A-Z0-9]*\(\), *[A-Z0-9]+\)/ }
 function banner(i) {
