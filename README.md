@@ -109,7 +109,7 @@ browser ─► Apache ─► public/.htaccess (/, /up, /api/*) ─► public/ind
                                      404, 405, 413, 503, /, /up
 1   framework/kernel/1-console.sako  sakosan: commands ( )=CMD(...), routes/console.sako, route:list
 2   framework/kernel/2-migrate.sako  migrate, migrate:fresh, migrate:status + database/migrations/*
-10+ routes/api.sako                  a chapter per "K) #CHAPTER" group: ( )=APP(GET, TSK(), IDX()) ...
+10+ routes/api.sako                  a chapter per "K)◊CHAPTER" group: ( )=APP(GET, TSK(), IDX()) ...
                                      (template framework/kernel/3-http.sako)
 60+ tests                            ./application-dev: a chapter per test file
     (each chapter)                   + the subroutines it reaches from framework/ and app/

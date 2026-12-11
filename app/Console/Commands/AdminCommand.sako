@@ -1,5 +1,5 @@
 K) ================================================================
-K) APP:ADMIN {ID} -- NADAJE UZYTKOWNIKOWI ADMINA (WIERSZ W TABELI ADMINS)
+K) APP:ADMIN (ID) -- NADAJE UZYTKOWNIKOWI ADMINA (WIERSZ W TABELI ADMINS)
 K) ================================================================
 PODPROGRAM : ADC(K)
 CALKOWITE : ADC, K, H, P, SCM()
@@ -78,7 +78,7 @@ SKOCZ DO 9
 22) GDY B > 0 : 6, INACZEJ 3
 3) (B, X) = NEW(ADM())
 GDY B > 0 : 4, INACZEJ 5
-K) OBRAZ ADMINA POD 2944 (ID, USER_ID) -> WIERSZ
+K) OBRAZ ADMINA POD 2944 (ID, USER-ID) -> WIERSZ
 4) T = ADM(1)
 MSK = 0
 ( )=IMS(ADM(), 2944)

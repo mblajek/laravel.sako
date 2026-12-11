@@ -4,7 +4,7 @@
 #      route stubs (bootstrap/cache/route-stubs.sako) pick the route's chapter; 404, 405, /, /up
 #   1  framework/kernel/1-console.sako: sakosan commands (+ routes/console.sako, route:list)
 #   2  framework/kernel/2-migrate.sako: migrate (+ database/migrations wrapped by the migrator)
-#   10+ routes/api.sako, a chapter per "K) #CHAPTER" group (framework/kernel/3-http.sako template)
+#   10+ routes/api.sako, a chapter per "K)◊CHAPTER" group (framework/kernel/3-http.sako template)
 #   60 framework/kernel/9-no-tests.sako; in ./application-dev the tests, a chapter per file
 # A chapter has its own subroutines [G 212]: chapters.awk gives each one exactly what it reaches
 # from framework/, app/ and the generated pieces. Everything is glued into bootstrap/cache/build.sako.

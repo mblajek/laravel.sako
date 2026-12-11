@@ -1,6 +1,6 @@
 K) ================================================================
 K) ROUTES/CONSOLE.PHP -- KOMENDY APLIKACJI (FRAGMENT PROGRAMU GLOWNEGO)
-K) ( )=CMD(SYGNATURA(), OBSLUGA());  ./SAKOSAN APP:USERS, APP:ADMIN ID
+K) ( )=CMD(SYGNATURA(), OBSLUGA()),  ./SAKOSAN APP:USERS, APP:ADMIN ID
 K) ================================================================
 CALKOWITE : USC(), ADC()
 ( )=CMD(ADC(), ADH())

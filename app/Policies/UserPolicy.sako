@@ -15,7 +15,7 @@ GDY B > 0 : 2, INACZEJ 9
 9) ISA() = R
 WROC
 K) ================================================================
-K) USERPOLICY@UPDATE / DELETE: SWOJE KONTO ALBO ADMIN (EDYCJA UZYTKOWNIKA)
+K) USERPOLICY::UPDATE / DELETE: SWOJE KONTO ALBO ADMIN (EDYCJA UZYTKOWNIKA)
 K) ================================================================
 PODPROGRAM : UPL(A)
 CALKOWITE : BUSR

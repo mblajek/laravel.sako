@@ -1,7 +1,7 @@
 K) ================================================================
 K) GET /API/USER: ZALOGOWANY Z FLAGA ADMIN I ZADANIAMI
-K)   $REQUEST->USER()->LOAD('TASKS') + 'ISADMIN' => $USER->ISADMIN()
-K) RELACJA HASMANY: TASKS.USER_ID (POLE 4) = USERS.ID
+K)   REQUEST->USER()->LOAD('TASKS') + 'ISADMIN' => USER->ISADMIN()
+K) RELACJA HASMANY: TASKS.USER-ID (POLE 4) = USERS.ID
 K) ================================================================
 PODPROGRAM : ( )=UWT(M(), A, R)
 CALKOWITE : BUSR, MAUI, MTUI

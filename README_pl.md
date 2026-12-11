@@ -100,7 +100,7 @@ przeglądarka ─► Apache ─► public/.htaccess (/, /up, /api/*) ─► publ
                                      404, 405, 413, 503, /, /up
 1   framework/kernel/1-console.sako  sakosan: komendy ( )=CMD(...), routes/console.sako, route:list
 2   framework/kernel/2-migrate.sako  migrate, migrate:fresh, migrate:status + database/migrations/*
-10+ routes/api.sako                  rozdział na grupę "K) #CHAPTER": ( )=APP(GET, TSK(), IDX()) ...
+10+ routes/api.sako                  rozdział na grupę "K)◊CHAPTER": ( )=APP(GET, TSK(), IDX()) ...
                                      (szablon framework/kernel/3-http.sako)
 60+ testy                            ./application-dev: rozdział na plik testów
     (każdy rozdział)                 + podprogramy, do których sięga, z framework/ i app/

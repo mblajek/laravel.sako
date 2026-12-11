@@ -1,5 +1,5 @@
 K) ================================================================
-K) TASKPOLICY: TOW(A) -- ZALOGOWANY I ZADANIE JEST JEGO (POLE USER_ID);
+K) TASKPOLICY: TOW(A) -- ZALOGOWANY I ZADANIE JEST JEGO (POLE USER-ID),
 K) BEZ ID (A = 0) WYSTARCZY ZALOGOWANIE.
 K) ================================================================
 PODPROGRAM : TOW(A)

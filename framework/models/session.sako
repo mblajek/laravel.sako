@@ -1,7 +1,7 @@
 K) ================================================================
 K) MODEL SESSION (FRAMEWORK), TABELA 2. TOKEN TO HASH SEKRETU Z TOKENU
 K) BEARER (TYP 4, KOSZT 1: SEKRET JEST LOSOWY, WIEC NIE TRZEBA GO
-K) SPOWALNIAC; SANCTUM TEZ TRZYMA TYLKO SHA-256).
+K) SPOWALNIAC, SANCTUM TEZ TRZYMA TYLKO SHA-256).
 K) ================================================================
 PODPROGRAM : SES(K)
 CALKOWITE : SES, K, H, P, SCM()

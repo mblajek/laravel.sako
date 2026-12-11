@@ -1,9 +1,9 @@
 # Laravel SAKO: make build. routes/api.sako -> the route chapters.
 # A ZAM-41 chapter has to fit in memory with its code and blocks, so the routes are spread over
-# chapters (from 10 on): a "K) #CHAPTER" line in routes/api.sako starts the next one; without
+# chapters (from 10 on): a "K)◊CHAPTER" line in routes/api.sako starts the next one; without
 # such lines every model gets a chapter of its own. Output:
 #   stdout       the HTTP chapters: "ROZDZIAL n" + the template (tpl, framework/kernel/3-http.sako)
-#                with "K) #ROUTES" replaced by that chapter's route lines
+#                with "K)◊ROUTES" replaced by that chapter's route lines
 #   stubs        ( )=RTS(METHOD, MODEL(), LIMIT, CHAPTER) for every route: chapter 0 picks the
 #                chapter of the request with them, route:list prints them (no controllers inside)
 # CALKOWITE lines keep only the names a chapter uses, so it pulls in no other controllers.
@@ -15,7 +15,7 @@ function fname(s) { s = trim(s); sub(/\(\)$/, "", s); return s }
     for (i = 1; i <= n; i++) { x = trim(d[i]); if (x ~ /\(\)$/) declared[fname(x)] = 1 }
     next
 }
-/^K\) #CHAPTER/ { if (nr > 0) markers++; anymarker = 1; next }
+/^K\)◊CHAPTER/ { if (nr > 0) markers++; anymarker = 1; next }
 /^\( \)=(APP|APT)\(/ {
     s = $0; sub(/^\( \)=[A-Z]+\(/, "", s); sub(/\) *$/, "", s)
     n = split(s, a, ",")
@@ -49,7 +49,7 @@ END {
         for (r = 1; r <= nr; r++) if (rgrp[r] == g) body = body route[r] "\n"
         print "ROZDZIAL " chap[g]
         for (i = 1; i <= ntl; i++) {
-            if (tl[i] ~ /^K\) #ROUTES/) {
+            if (tl[i] ~ /^K\)◊ROUTES/) {
                 dl = decl_line(body)
                 if (dl != "") print dl
                 printf "%s", body
