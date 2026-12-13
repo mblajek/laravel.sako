@@ -139,11 +139,12 @@ application: $(SOURCES) $(B)/flags $(B)/views.sako
 	  cat $(B)/http-chapters.sako; } > $(B)/chapters.sako
 	{ cat $(B)/chapters.sako; echo ROZDZIAL 60; cat framework/kernel/9-no-tests.sako; } > $(B)/mains.sako
 	awk -v mains=$(B)/mains.sako -f framework/cgi/chapters.awk $(LIBS) > $(B)/build.sako
-# DRUM_WORDS (DRMW in the code) at least 4096 + 43 x 704 = 34368: the buffer behind the row pool,
-# 2 words a row, holds the request bytes (1408 words with the wipe), so a smaller drum has no room
-	@awk '$$1 == "DRMW" && $$2 == "=" { n++; if ($$3 < 34368) { w = $$3; exit } } \
-	    END { if (w != "") print "DRUM_WORDS = " w ": the drum needs at least 34368 words (4096 + 43 x 704: the buffer behind the row pool holds the request bytes)"; \
-	          else if (!n) print "DRMW (DRUM_WORDS) not found in $(B)/build.sako"; exit w != "" || !n }' $(B)/build.sako >&2
+# The row pool needs at least MIN_ROWS rows (ROW_COUNT >= MIN_ROWS, DRUM_WORDS from 34368 today): the
+# buffer behind it, ROW_BUFFER words a row, holds the request bytes. RCNT and MNRW are their short
+# names in the code, set to the numbers in every subroutine that uses them.
+	@awk '$$1 == "RCNT" && $$2 == "=" { if (r == "" || $$3 < r) r = $$3 } $$1 == "MNRW" && $$2 == "=" { m = $$3 } \
+	    END { if (r == "" || m == "") { print "ROW_COUNT (RCNT) or MIN_ROWS (MNRW) not found in $(B)/build.sako"; exit 1 } \
+	          if (r < m + 0) { print "DRUM_WORDS too small: a row pool of " r " rows (ROW_COUNT), but at least " m " (MIN_ROWS): the buffer behind the pool holds the request bytes"; exit 1 } }' $(B)/build.sako >&2
 	$(SAKO) $(SAKO_FLAGS) -m sako.ini -z $(B)/application.new $(B)/build.sako
 	mv -f $(B)/application.new application
 

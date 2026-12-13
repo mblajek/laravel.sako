@@ -6,7 +6,8 @@
 # Output: headers unchanged, "[ NN" tokens in the body turned into UTF-8 characters.
 cd "$(dirname "$0")/.." || exit 1
 export LC_ALL=C
-mkdir -p storage/framework/tmp storage/logs
+# sako creates no directories: those of the drum and the tapes from sako.ini (framework/cgi/dirs.awk)
+mkdir -p storage/framework/tmp storage/logs $(awk -f framework/cgi/dirs.awk sako.ini)
 t=storage/framework/tmp/req.$$
 # The operator's dice: two 24-bit numbers, signed (salt; their magnitudes are a new token's
 # secret) and the wall clock with the

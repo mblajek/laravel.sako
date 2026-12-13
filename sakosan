@@ -22,6 +22,8 @@ if [ ! -x bin/sako ] && ! command -v "${SAKO:-sako}" >/dev/null 2>&1; then
 fi
 
 export LC_ALL=C
+# sako creates no directories: those of the drum and the tapes (database/backups for tape B)
+mkdir -p $(awk -f framework/cgi/dirs.awk sako.ini)
 make -s build >/dev/null || exit 1
 [ $# -gt 0 ] || set -- list
 
