@@ -10,7 +10,8 @@
 # status column (none when the name reaches it). The old banner ("SPACJA 2", "TEKST", name right
 # before an SCH call) is dropped, since the migrator prints the name now; make:migration no longer
 # writes it, but migrations made before may still have it. Labels: 7000 + 2k - 1 and 7000 + 2k.
-# Output: the fragment on stdout, the Mnn subroutines into the subs file.
+# Output: the fragment on stdout, the Mnn subroutines into the subs file. The generated code is KW6
+# (framework/cgi/kw6text.awk): the name goes as a K)◊T text, in the comment "_" is "-".
 function sch(i) { return line[i] ~ /\( \)=SCH\([A-Z][A-Z0-9]*\(\), *[A-Z0-9]+\)/ }
 function banner(i) {
     if (line[i] == "SPACJA 2" && line[i + 1] ~ /^TEKST *$/ && i + 3 <= n && sch(i + 3)) return 1
@@ -25,7 +26,7 @@ function flush(   i, name, p, d, t, m, a, b) {
     }
     d = (p[1] % 100) * 10000 + p[2] * 100 + p[3]; t = p[4] + 0
     k++; m = sprintf("M%02d", k); a = 7000 + 2 * k - 1; b = 7000 + 2 * k
-    print "K) MIGRACJA " toupper(name) " (OPAKOWANIE Z MAKEFILE)"
+    print "K) MIGRACJA " comment(name) " (OPAKOWANIE Z MAKEFILE)"
     print "( )=MGB(" d ", " t ", " m "())"
     print "CZYTAJ Z BEBNA OD 317 : MRUN"
     print "GDY MRUN = 1 : " a ", INACZEJ " b
@@ -34,10 +35,10 @@ function flush(   i, name, p, d, t, m, a, b) {
     print "( )=MGE(" d ", " t ", " m "())"
     print b ") MRUN = 0"
     print "PODPROGRAM : ( )=" m "(X)" > subs
-    print "CALKOWITE : X, I, N" > subs
+    print "CALKOWITE : X, I, N, T001" > subs
     print "SPACJA 2" > subs
-    print "TEKST" > subs
-    print name > subs
+    ktext("T001", name, subs)
+    print "( )=PPK(*T001)" > subs
     print "SPACJA 1" > subs
     # a name too long for the status column gets no dots (the loop runs at least once)
     print "N = " (86 - length(name)) " - X" > subs

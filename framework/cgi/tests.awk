@@ -4,15 +4,17 @@
 # counters wait on the drum (8104...). For each file all tests run silently first (TRN), then
 # PASS/FAIL with the file name (TFL) and one line per test (TRP), like Pest; the last chapter
 # prints the summary (TSU). A test is every "PODPROGRAM : ( )=NAME(X)" subroutine in a test file.
-function flush(   i) {
+# The generated code is KW6 (framework/cgi/kw6text.awk): the file name goes as a K)◊T text.
+function flush(   i, tn) {
     print "ROZDZIAL " (60 + nf)
-    print "K) MAKE TEST: TESTY Z " toupper(file) " (WYGENEROWANE)"
-    print "CALKOWITE : MODE"
+    tn = sprintf("T%03d", 60 + nf)
+    print "K) MAKE TEST: TESTY Z " comment(file) " (WYGENEROWANE)"
+    print "CALKOWITE : MODE, " tn
     print "MODE = 0"
     if (nf == 0) print "( )=TBG(MODE)"
     print "( )=TFS(MODE)"
     for (i = 1; i <= n; i++) print "( )=TRN(" t[i] "())"
-    print "( )=TFL(MODE)"; print "TEKST"; print file; print "LINIA"
+    print "( )=TFL(MODE)"; ktext(tn, file); print "( )=PPK(*" tn ")"; print "LINIA"
     print "( )=TFS(MODE)"
     for (i = 1; i <= n; i++) print "( )=TRP(" t[i] "())"
     nf++

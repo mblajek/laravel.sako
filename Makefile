@@ -54,7 +54,7 @@ else
 build: application public/build
 
 test: build
-	@awk -f framework/cgi/tests.awk $(TESTS) > $(B)/tests.sako
+	@LC_ALL=C awk -f framework/cgi/kw6text.awk -f framework/cgi/tests.awk $(TESTS) > $(B)/tests.sako
 	@cat $(B)/chapters.sako $(B)/tests.sako > $(B)/mains-dev.sako
 	@awk -v mains=$(B)/mains-dev.sako -f framework/cgi/chapters.awk $(LIBS) $(TESTS) > $(B)/build-dev.sako
 	@$(SAKO) $(SAKO_FLAGS) -m sako-dev.ini -z application-dev $(B)/build-dev.sako
@@ -107,7 +107,8 @@ $(B)/flags: FORCE
 
 application: $(SOURCES) $(B)/flags $(B)/views.sako
 	@mkdir -p $(B) storage/logs storage/framework/tmp
-	awk -v subs=$(B)/migration-names.sako -f framework/cgi/migrations.awk $(MIGRATIONS) > $(B)/migrations.sako
+	LC_ALL=C awk -v subs=$(B)/migration-names.sako -f framework/cgi/kw6text.awk -f framework/cgi/migrations.awk \
+	    $(MIGRATIONS) > $(B)/migrations.sako
 	cat framework/*.sako framework/models/*.sako > $(B)/framework.sako
 	cat $(APP) > $(B)/app.sako
 	awk -f framework/cgi/names.awk $(B)/framework.sako $(B)/app.sako $(B)/views.sako $(B)/migration-names.sako > $(B)/taken-names.sako
