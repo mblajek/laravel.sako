@@ -5,6 +5,7 @@
 # lower case, ◊P makes the next word capitalized, ◊W upper case, ◊M lower case again, ◊- is "_",
 # so APP/◊P MODELS/◊P POST.SAKO is app/Models/Post.sako.
 #   -v list=1   print only the decoded paths, one per line (sakosan checks them before writing)
+#   -v dir=D    paths are relative to the directory D (make: sakobuild's files in bootstrap/cache)
 #   otherwise   write the files, print every other line
 BEGIN { LOZ = "\342\227\212"; START = "K)" LOZ "Z POCZATEK "; END_ = "K)" LOZ "Z KONIEC" }
 function kw6path(s,   o, i, c, d, up, cap, n, eat) {
@@ -37,7 +38,12 @@ function kw6path(s,   o, i, c, d, up, cap, n, eat) {
     }
     return o
 }
-index($0, START) == 1 { f = kw6path(substr($0, length(START) + 1)); if (list) print f; next }
+# the file is created at once, so an empty zbiór gives an empty file
+index($0, START) == 1 {
+    f = kw6path(substr($0, length(START) + 1)); if (dir != "") f = dir "/" f
+    if (list) print f; else printf "" > f
+    next
+}
 $0 == END_ { if (f != "" && !list) close(f); f = ""; next }
 list { next }
 f != "" { print > f; next }
