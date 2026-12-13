@@ -42,7 +42,7 @@ Albo otwórz http://localhost:7683/app, załóż konto i dodawaj zadania tam.
 - Limit żądań na wybranych trasach: `( )=APT(GET, TSK(), TIX(), TOW(), 60)` to `->middleware('throttle:60,1')`, czyli 60 na minutę na zalogowanego użytkownika (gościa na adres IP), po auth, a przed route model binding. Nagłówki `X-RateLimit-Limit` / `X-RateLimit-Remaining`, potem `429 {"message":"Too Many Attempts."}` z `Retry-After`. `route:list` pokazuje `throttle:60,1`.
 - Logowanie jak w Breeze: 5 złych haseł na minutę na konto, na które ktoś się loguje, potem `422 Too many login attempts. Please try again in 59 seconds.` (także przy dobrym haśle); udane logowanie czyści licznik. Limiter nie zabiera trwającego okna innemu kluczowi, więc blokady nie da się wymazać zgadywaniem na innych kontach. Gdy trwają wszystkie 32 okna, logowanie jest zamknięte na minutę także przy dobrym haśle, zamiast zostać bez limitu. Nieznany e-mail dostaje ten sam `Hash::check` co prawdziwy, więc czas odpowiedzi nie zdradza, które konta istnieją.
 - Po każdym żądaniu z bębna znika to, co przysłał klient: bajty żądania (z tokenem i treścią), obiekt z żądania i jawne hasło do `Hash::make`, a także dwie liczby losowe od operatora, które po logowaniu są sekretem nowego tokenu.
-- `GET /` to strona powitalna (widok w SAKO, z licznikiem żądań i zajętością bębna), a `GET /up` to health check jak w Laravelu 11.
+- `GET /` to strona powitalna (z licznikiem żądań i zajętością bębna), a `GET /up` to health check jak w Laravelu 11. Obie to widoki, jak w Blade: `resources/views/welcome.blade.html`, `up.blade.html` i `head.blade.html` (dołączany przez oba) to HTML z `@props(CNT, USED)`, `{{ CNT }}`, `@if (DN)` … `@endif` i `@include(head)`. `make` kompiluje je programem `sakoblade`, budowanym w SAKO ze źródeł frameworka (`framework/kernel/blade.sako`), do `bootstrap/cache/views.sako`: podprogram na widok (V i dwie pierwsze litery nazwy: `VWE`, `VUP`), HTML jako teksty `K)◊T` z liczbami w `TABLICA`. `framework/views.sako` tylko liczy dane i woła `( )=VWE(CNT, USED, ROWS, DN)`.
 - `./sakosan down` / `up` (503 `Service Unavailable` dla wszystkich żądań) i `./sakosan about`.
 - Log na taśmie magnetycznej H: każde żądanie to blok TM z 27 słów (ścieżka po 3 bajty w słowie), rotowany jak kanał `daily`: bieżący log to jedna szpula na taśmie H, do 1000 wpisów (około 86 KB z około 10 mln znaków szpuli), więc żądanie nie zmienia szpul; pełna idzie blok po bloku na następną z 9 szpul archiwum na taśmie G (w kółko, ostatnia na bębnie 98), a taśma H zaczyna się od nowa. Bez bufora na cały zbiór: rozdział musi się zmieścić w pamięci ZAM-41, a `./sakosan pail [N]` wypisuje ostatnie N wpisów (domyślnie 20, z kilku szpul) w formacie `laravel.log` (`[2026-12-06 20:43:52] local.WARNING: GET /api/nope 404 {"user_id":8}`). Bez śledzenia na żywo: działający program trzyma blokadę taśmy i bębna.
 - Prawdziwa tabela `migrations` (tabela 20), jak w Laravelu, tylko z `created_at` / `updated_at`. Migracja nie zna swojej nazwy, więc kluczem są dwie liczby z nazwy pliku: `2026_12_06_151934_…` → data `261206`, godzina `151934`. `make build` (`framework/cgi/migrations.awk`) owija każdy plik migracji w migrator: `( )=MGB(261206, 151934, M02())`, kod migracji, `( )=MGE(…)`. Migracją może więc być dowolny kod SAKO, nie tylko `Schema::create`.
@@ -257,7 +257,8 @@ database/
 framework/            framework: kernel, routing, schema, query, json, http, kontrolery, widoki,
                       log, make, testing, cgi; models/ (users, sessions, sygnatury komend), tests/
 public/               DocumentRoot: .htaccess, index.cgi, build/ (resources/ skopiowane przez make build)
-resources/            views/index.html, js/app.js, css/app.css: front pod /app
+resources/            views/*.blade.html: widoki / i /up (sakoblade); views/index.html, js/app.js,
+                      css/app.css: front pod /app
 routes/               api.sako (routes/api.php), console.sako (routes/console.php)
 storage/
   logs/               log: taśma H (laravel.0.tape), archiwum na taśmie G (laravel-archive.0…8.tape), sako.log
@@ -287,7 +288,7 @@ make test                                # bez sako na hoście build i testy id�
 make stan                                # sakostan: znaki spoza KW6, teksty K)◊T zgodne z liczbami
 ```
 
-Pola dopisujesz w modelu (`app/Models/Post.sako`), endpointy w `routes/api.sako`: `( )=APP(GET, POS(), IDX(), PUB())`. Żeby zacząć bez przykładu, usuń `app/Models/Task.sako` i `Admin.sako`, kontrolery, polityki i komendy w `app/`, migracje przykładu (zostaw `0001_01_01_000000_create_users_table`), trasy w `routes/api.sako` i `routes/console.sako`, `tests/Feature/TaskTest.sako` i pliki w `resources/`, potem `./sakosan migrate:fresh`. Bez przykładu build i testy frameworka dalej przechodzą.
+Pola dopisujesz w modelu (`app/Models/Post.sako`), endpointy w `routes/api.sako`: `( )=APP(GET, POS(), IDX(), PUB())`. Żeby zacząć bez przykładu, usuń `app/Models/Task.sako` i `Admin.sako`, kontrolery, polityki i komendy w `app/`, migracje przykładu (zostaw `0001_01_01_000000_create_users_table`), trasy w `routes/api.sako` i `routes/console.sako`, `tests/Feature/TaskTest.sako` i front w `resources/` (zostaw widoki `*.blade.html`), potem `./sakosan migrate:fresh`. Bez przykładu build i testy frameworka dalej przechodzą.
 
 ## Język
 

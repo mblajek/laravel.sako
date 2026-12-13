@@ -31,7 +31,7 @@ Or open http://localhost:7683/app, create an account and add tasks there.
 - The new HTTP `QUERY` method (a GET with a body): `curl -X QUERY localhost:7683/api/users -d '{"filter":{"name":"ł"},"sort":"-tasksCount","page":1}'` does the same as URL parameters (`filter[name]=ł&…` in the body works too). The framework flattens the JSON into a query string next to the request bytes, so the query builder reads both the same way. The front end loads the user list this way.
 - Rate limiting on chosen routes: `( )=APT(GET, TSK(), TIX(), TOW(), 60)` is `->middleware('throttle:60,1')`, i.e. 60 per minute per signed-in user (per IP for guests), after auth and before route model binding. `X-RateLimit-Limit` / `X-RateLimit-Remaining` headers, then `429 {"message":"Too Many Attempts."}` with `Retry-After`. `route:list` shows `throttle:60,1`.
 - Login throttling as in Breeze: 5 wrong passwords per minute per target account, then `422 Too many login attempts. Please try again in 59 seconds.` (even with the right password); a successful login clears the counter. The limiter never evicts a running window, so the lockout cannot be wiped by guessing on other accounts. When all 32 windows are running, login is closed for a minute even with the right password, rather than left unthrottled. An unknown email gets the same `Hash::check` as a real one, so the response time does not tell which accounts exist.
-- `GET /` is a welcome page (a view rendered by SAKO, with the request counter and drum usage), `GET /up` is the Laravel 11 health check.
+- `GET /` is a welcome page (with the request counter and drum usage), `GET /up` is the Laravel 11 health check. Both are views, as in Blade: `resources/views/welcome.blade.html`, `up.blade.html` and `head.blade.html` (included by both) are HTML with `@props(CNT, USED)`, `{{ CNT }}`, `@if (DN)` … `@endif` and `@include(head)`. `make` compiles them with `sakoblade`, a SAKO program built from the framework's sources (`framework/kernel/blade.sako`), into `bootstrap/cache/views.sako`: a subroutine per view (V + the first two letters of its name: `VWE`, `VUP`), the HTML as `K)◊T` texts with their `TABLICA` numbers. `framework/views.sako` only computes the numbers and calls `( )=VWE(CNT, USED, ROWS, DN)`.
 - `./sakosan down` / `up` (503 `Service Unavailable` for every request) and `./sakosan about`.
 
 **Models, validation, database**
@@ -266,7 +266,8 @@ database/
 framework/            the framework: kernel, routing, schema, query, json, http, controllers, views,
                       log, make, testing, cgi; models/ (users, sessions, command signatures), tests/
 public/               DocumentRoot: .htaccess, index.cgi, build/ (resources/ copied by make build)
-resources/            views/index.html, js/app.js, css/app.css: the front end at /app
+resources/            views/*.blade.html: the views of / and /up (sakoblade); views/index.html, js/app.js,
+                      css/app.css: the front end at /app
 routes/               api.sako (routes/api.php), console.sako (routes/console.php)
 storage/
   logs/               the log: tape H (laravel.0.tape), its archive on tape G (laravel-archive.0…8.tape), sako.log
@@ -296,7 +297,7 @@ make test                                # without sako on the host, build and t
 make stan                                # sakostan: characters outside KW6, K)◊T texts against their numbers
 ```
 
-Fields go into the model (`app/Models/Post.sako`), the endpoints into `routes/api.sako`: `( )=APP(GET, POS(), IDX(), PUB())`. To start without the example, delete `app/Models/Task.sako` and `Admin.sako`, the controllers, policies and commands in `app/`, the example's migrations (keep `0001_01_01_000000_create_users_table`), the routes in `routes/api.sako` and `routes/console.sako`, `tests/Feature/TaskTest.sako` and the files in `resources/`, then run `./sakosan migrate:fresh`. Without the example the build and the framework's tests still pass.
+Fields go into the model (`app/Models/Post.sako`), the endpoints into `routes/api.sako`: `( )=APP(GET, POS(), IDX(), PUB())`. To start without the example, delete `app/Models/Task.sako` and `Admin.sako`, the controllers, policies and commands in `app/`, the example's migrations (keep `0001_01_01_000000_create_users_table`), the routes in `routes/api.sako` and `routes/console.sako`, `tests/Feature/TaskTest.sako` and the front end in `resources/` (keep the `*.blade.html` views), then run `./sakosan migrate:fresh`. Without the example the build and the framework's tests still pass.
 
 ## The language
 

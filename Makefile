@@ -20,7 +20,7 @@ SAKO_FLAGS ?= -k
 B    := bootstrap/cache
 # Migrations ordered by file name (date first), as in Laravel.
 MIGRATIONS := $(sort $(wildcard database/migrations/*.sako))
-LIBS   := $(B)/framework.sako $(B)/app.sako $(B)/migration-names.sako $(B)/taken-names.sako
+LIBS   := $(B)/framework.sako $(B)/app.sako $(B)/views.sako $(B)/migration-names.sako $(B)/taken-names.sako
 # database/schema: old table layouts (model snapshots) that migrations converting rows read from
 APP    := $(wildcard app/Models/*.sako app/Http/Controllers/*.sako app/Policies/*.sako app/Console/Commands/*.sako \
             database/schema/*.sako)
@@ -30,7 +30,9 @@ TESTS  := $(wildcard framework/tests/*.sako tests/Feature/*.sako tests/Unit/*.sa
 SOURCES := $(shell find framework app routes database/migrations database/schema -mindepth 1 \( -name tests -o -name .git \) -prune \
              -o \( -type d -o -name '*.sako' -o -name '*.awk' \) -print 2>/dev/null) database/migrations sako.ini Makefile
 # The front end (served at /app): resources/views, js and css, copied to public/build like Vite's output
-ASSETS := $(wildcard resources/views/* resources/js/* resources/css/*)
+ASSETS := $(filter-out %.blade.html,$(wildcard resources/views/* resources/js/* resources/css/*))
+# Views (like Blade): resources/views/*.blade.html, compiled by sakoblade into $(B)/views.sako
+VIEWS  := $(sort $(wildcard resources/views/*.blade.html))
 
 .PHONY: up down bash build test stan FORCE
 
@@ -63,8 +65,8 @@ test: build
 # source for characters outside KW6 and every K)◊T text against the TABLICA numbers under it.
 # Input as in sako.rs 1.1.x: every byte a number on its own line, -1 at the end; each file comes
 # after a line with byte 0 and the file's name. Until 1.1.x, od and awk turn the files into numbers.
-stan: $(B)/sakostan
-	@for f in $(STAN_FILES); do printf '\000%s\n' "$$f"; cat "$$f"; done | od -An -v -tu1 | \
+stan: $(B)/sakostan $(B)/views.sako
+	@for f in $(STAN_FILES) $(B)/views.sako; do printf '\000%s\n' "$$f"; cat "$$f"; done | od -An -v -tu1 | \
 	    awk '{ for (i = 1; i <= NF; i++) print $$i } END { print -1 }' | $(B)/sakostan | \
 	    awk -f framework/cgi/decode.awk
 endif
@@ -80,17 +82,35 @@ $(B)/sakostan: $(SOURCES) sakostan.ini $(B)/flags
 	awk -v mains=$(B)/stan-main.sako -f framework/cgi/chapters.awk $(B)/stan-lib.sako > $(B)/stan.sako
 	$(SAKO) $(SAKO_FLAGS) -m sakostan.ini -z $@ $(B)/stan.sako
 
+# Views: sakoblade (framework/kernel/blade.sako) compiles the templates into SAKO, like Blade
+# compiles them into PHP: a subroutine per view, V + the first two letters of its name (welcome ->
+# VWE), HTML as K)◊T texts with their TABLICA, {{ A }}, @if and @include as statements. The input
+# is the same stream of numbers as sakostan's; a template error ("BLAD WIDOKU") stops the build.
+$(B)/views.sako: $(VIEWS) $(B)/sakoblade
+	@for f in $(VIEWS); do printf '\000%s\n' "$$f"; cat "$$f"; done | od -An -v -tu1 | \
+	    awk '{ for (i = 1; i <= NF; i++) print $$i } END { print -1 }' | $(B)/sakoblade | \
+	    awk -f framework/cgi/decode.awk > $@.new
+	@if grep ': BLAD WIDOKU' $@.new; then rm -f $@.new; exit 1; fi
+	@mv -f $@.new $@
+
+$(B)/sakoblade: $(SOURCES) sakostan.ini $(B)/flags
+	@mkdir -p $(B)
+	cat framework/*.sako framework/models/*.sako > $(B)/blade-lib.sako
+	{ echo ROZDZIAL 0; cat framework/kernel/blade.sako; } > $(B)/blade-main.sako
+	awk -v mains=$(B)/blade-main.sako -f framework/cgi/chapters.awk $(B)/blade-lib.sako > $(B)/blade.sako
+	$(SAKO) $(SAKO_FLAGS) -m sakostan.ini -z $@ $(B)/blade.sako
+
 # the flags are part of the build: switching between -k and the interpreter rebuilds
 $(B)/flags: FORCE
 	@mkdir -p $(B)
 	@echo '$(SAKO_FLAGS)' | cmp -s - $@ || echo '$(SAKO_FLAGS)' > $@
 
-application: $(SOURCES) $(B)/flags
+application: $(SOURCES) $(B)/flags $(B)/views.sako
 	@mkdir -p $(B) storage/logs storage/framework/tmp
 	awk -v subs=$(B)/migration-names.sako -f framework/cgi/migrations.awk $(MIGRATIONS) > $(B)/migrations.sako
 	cat framework/*.sako framework/models/*.sako > $(B)/framework.sako
 	cat $(APP) > $(B)/app.sako
-	awk -f framework/cgi/names.awk $(B)/framework.sako $(B)/app.sako $(B)/migration-names.sako > $(B)/taken-names.sako
+	awk -f framework/cgi/names.awk $(B)/framework.sako $(B)/app.sako $(B)/views.sako $(B)/migration-names.sako > $(B)/taken-names.sako
 	awk -f framework/cgi/models.awk framework/models/*.sako app/Models/*.sako > $(B)/upgrade-models.sako
 	awk -v stubs=$(B)/route-stubs.sako -v tpl=framework/kernel/3-http.sako -f framework/cgi/routes.awk \
 	    routes/api.sako > $(B)/http-chapters.sako
@@ -107,7 +127,7 @@ application: $(SOURCES) $(B)/flags
 public/build: $(ASSETS) $(wildcard resources/views resources/js resources/css)
 	rm -rf public/build.new public/build.old
 	mkdir -p public/build.new/js public/build.new/css
-	if [ -d resources/views ]; then cp -r resources/views/. public/build.new/; fi
+	if [ -d resources/views ]; then find resources/views -mindepth 1 -maxdepth 1 ! -name '*.blade.html' -exec cp -r {} public/build.new/ \; ; fi
 	if [ -d resources/js ]; then cp -r resources/js/. public/build.new/js/; fi
 	if [ -d resources/css ]; then cp -r resources/css/. public/build.new/css/; fi
 	if [ -d public/build ]; then mv public/build public/build.old; fi

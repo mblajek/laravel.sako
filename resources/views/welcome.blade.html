@@ -1,0 +1,13 @@
+@props(CNT, USED, ROWS, DN)
+@include(head)
+<main class="card hero"><div class="text"><h1>Let's get started</h1>
+<p class="muted">Laravel SAKO has an incredibly small ecosystem. We suggest starting with the following.</p><ol>
+<li><b>1</b><span>Read the <a href="https://github.com/mblajek/laravel.sako#readme">Documentation</a></span></li>
+<li><b>2</b><span>Meet the interpreter: <a href="https://github.com/mblajek/sako.rs">sako.rs</a>, SAKO for the ZAM-41 (1962)</span></li>
+<li><b>3</b><span>Try the REST API: <a href="/up">/up</a>, <span class="mono">sakosan route:list</span></span></li></ol>
+<a class="btn" href="/app">Example application</a></div>
+<div class="art"><div class="logo">SAKO</div><div class="tag mono">LARAVEL ZAM-41</div><div class="drum mono">requests served: {{ CNT }}<br>drum rows used: {{ USED }}/{{ ROWS }}
+@if (DN)
+<br>maintenance mode
+@endif
+</div></div></main><footer class="mono">Laravel SAKO v1.0 (SAKO, ZAM-41 dialect)</footer></body></html>
