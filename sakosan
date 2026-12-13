@@ -5,10 +5,12 @@
 # numbers, the time and the command's bytes, and turns the output into UTF-8 characters.
 # Tape messages on the operator's console (ZMIEN SZPULE when the log rotates, soft XZ on an
 # empty reel, which the program checks through CHR anyway) are dropped.
-# A SAKO program cannot write files or run other programs, so it asks the operator:
-#   #FILE path ... #END   write a file: app/Models/Name.sako (make:model),
-#                         database/migrations/…_table.sako (make:migration)
-#   #OPERATOR TEST        make test (the tests live in a separate ./application-dev)
+# A SAKO program cannot write files or run other programs, so it asks the operator with lines
+# that are SAKO comments in KW6:
+#   K)◊Z POCZATEK PATH ... K)◊Z KONIEC   write a file (zbiór): app/Models/Name.sako (make:model),
+#                         database/migrations/…_table.sako (make:migration); PATH is written like
+#                         a K)◊T text, framework/cgi/zbiory.awk decodes it and writes the files
+#   K)◊O TEST             make test (the tests live in a separate ./application-dev)
 # Drum backups are no longer this script's job: SAKO writes them on tape B itself
 # (migrate, database:resize; ./sakosan database:restore brings one back).
 set -euo pipefail
@@ -33,11 +35,11 @@ out=$({
         END { print n + 1; for (i = 0; i < n; i++) printf "%s ", b[i]; print 0; print "*" }'
 } | ./application 2> >(grep -v -e '^ZMIEN SZPULE NA' -e '^\*\** X[ZPC] (wiersz [0-9]*)$' >&2) | awk -f framework/cgi/decode.awk) || rc=$?
 
-if grep -qx '#OPERATOR TEST' <<<"$out"; then
+if grep -qx 'K)◊O TEST' <<<"$out"; then
     exec make -s test
 fi
 
-files=$(sed -n 's/^#FILE //p' <<<"$out")
+files=$(awk -v list=1 -f framework/cgi/zbiory.awk <<<"$out")
 for f in $files; do
     # Only where make:model and make:migration write, and only plain names
     if ! [[ $f =~ ^(app/Models|database/migrations)/[A-Za-z0-9_]+\.sako$ ]]; then
@@ -46,8 +48,7 @@ for f in $files; do
     if [ -e "$f" ]; then printf '\n   ERROR  File [%s] already exists.\n\n' "$f" >&2; exit 1; fi
     mkdir -p "$(dirname "$f")"
 done
-awk '$0 == "#OPERATOR BACKUP" { next }
-    /^#FILE / { f = $2; next } /^#END$/ { f = ""; next } f != "" { print > f; next } { print }' <<<"$out"
+awk -f framework/cgi/zbiory.awk <<<"$out"
 if [ -n "$files" ]; then
     for f in $files; do
         case $f in app/Models/*) kind=Model ;; *) kind=Migration ;; esac
