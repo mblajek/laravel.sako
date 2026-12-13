@@ -269,7 +269,7 @@ sako.ini              konfiguracja maszyny, jak .env, wbudowywana w ./applicatio
 sako-dev.ini          maszyna dev/testowa, jak .env.testing, wbudowywana w ./application-dev
 sakosan               artisan: operator (make build, bajty polecenia na wejście, pliki, make test)
 sakostan.ini          maszyna sakostana (make stan): bez bębna i taśm
-Makefile              make up, make build, make test, make stan
+Makefile              make up, make sako, make build, make test, make stan
 ```
 
 ## Własna aplikacja
@@ -284,7 +284,9 @@ make up                                  # Apache + sako w kontenerze, http://lo
 ./sakosan make:model Post                # app/Models/Post.sako + database/migrations/…_create_posts_table.sako
 ./sakosan migrate
 make build                               # sakosan robi to też przed każdą komendą
-make test                                # bez sako na hoście build i testy idą w kontenerze
+make test                                # bez sako tutaj build i testy idą w kontenerze
+make sako                                # opcjonalnie: przypięte sako (SAKO_REF w docker/Dockerfile) w bin/sako,
+                                         # statyczny plik, więc make i sakosan działają bez kontenera
 make stan                                # sakostan: znaki spoza KW6, teksty K)◊T zgodne z liczbami
 ```
 

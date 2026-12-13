@@ -6,14 +6,22 @@ ARG SAKO_REPO=https://github.com/mblajek/sako.rs.git
 # 1.1.0 checks every source with --rygor Z:KW6 (the whole assembled build, so the awk generators too)
 # and the console with --konsola Kw6: this repository's code, input and output are all KW6.
 ARG SAKO_REF=v1.1.0
-RUN git clone --depth 1 --branch "$SAKO_REF" "$SAKO_REPO" /src \
- && cd /src && cargo build --release -p sako-cli
+# A static binary (musl, like sako.rs's ./wyjmij): the same file runs in this image and on any
+# x86_64 Linux host, where make sako puts it into bin/sako (the stage sako-bin below).
+RUN rustup target add x86_64-unknown-linux-musl \
+ && git clone --depth 1 --branch "$SAKO_REF" "$SAKO_REPO" /src \
+ && cd /src && cargo build --release --target x86_64-unknown-linux-musl -p sako-cli \
+ && cp target/x86_64-unknown-linux-musl/release/sako /sako
+
+# make sako: docker build --target sako-bin --output bin exports just the binary
+FROM scratch AS sako-bin
+COPY --from=sako /sako /sako
 
 FROM httpd:2.4
 RUN apt-get update \
  && apt-get install -y --no-install-recommends make \
  && rm -rf /var/lib/apt/lists/*
-COPY --from=sako /src/target/release/sako /usr/local/bin/sako
+COPY --from=sako /sako /usr/local/bin/sako
 COPY docker/apache.conf /usr/local/apache2/conf/extra/laravel.conf
 RUN echo 'Include conf/extra/laravel.conf' >> /usr/local/apache2/conf/httpd.conf
 COPY docker/entrypoint.sh /usr/local/bin/laravel-entrypoint

@@ -13,7 +13,15 @@
 # sakosan runs make build before every command, so build only does work when a source changed,
 # and the new ./application replaces the old one by a rename (a running index.cgi keeps the old).
 
-SAKO ?= sako
+# sako: bin/sako, the version this repository pins (SAKO_REF in docker/Dockerfile: the same static
+# binary as in the container image, make sako builds it with Docker), else sako on the PATH, else
+# (only Docker, as in the README) build and test run in the container. Another version than the
+# pinned one gets a warning; the version is part of the build (bootstrap/cache/flags).
+SAKO ?= $(if $(wildcard bin/sako),bin/sako,sako)
+SAKO_PIN := $(shell sed -n 's/^ARG SAKO_REF=v//p' docker/Dockerfile)
+SAKO_VERSION := $(shell $(SAKO) --wersja 2>/dev/null)
+$(if $(and $(SAKO_VERSION),$(filter-out $(SAKO_PIN),$(SAKO_VERSION))),$(warning sako $(SAKO_VERSION) ($(SAKO)), \
+    but this repository pins $(SAKO_PIN): make sako puts that one into bin/sako))
 # -k: ./application and ./application-dev hold ZAM-41 machine code from the sako.rs compiler
 # (sako -z -k: no parsing at start). make build SAKO_FLAGS= builds the interpreted version.
 SAKO_FLAGS ?= -k
@@ -34,7 +42,7 @@ ASSETS := $(filter-out %.blade.html,$(wildcard resources/views/* resources/js/* 
 # Views (like Blade): resources/views/*.blade.html, compiled by sakoblade into $(B)/views.sako
 VIEWS  := $(sort $(wildcard resources/views/*.blade.html))
 
-.PHONY: up down bash build test stan FORCE
+.PHONY: up down bash build test stan sako FORCE
 
 up:
 	APP_UID=$$(id -u) APP_GID=$$(id -g) docker compose up -d --build
@@ -45,8 +53,14 @@ down:
 bash:
 	docker compose exec -u $$(id -u):$$(id -g) laravel bash
 
-# No sako on the host (only Docker, as in the README): build and test run in the container, like
-# sakosan does. Inside the container sako is on the PATH, so the rules after "else" apply there.
+# the pinned sako (SAKO_REF in docker/Dockerfile) into bin/sako; again after SAKO_REF changes
+sako:
+	docker build -f docker/Dockerfile --target sako-bin --output bin .
+	@bin/sako --wersja
+
+# No sako here (no bin/sako, none on the PATH: only Docker, as in the README): build and test run in
+# the container, like sakosan does. Inside the container sako is on the PATH (and bin/sako, the same
+# static file, is in the mounted repository), so the rules after "else" apply there.
 ifeq ($(shell command -v $(SAKO) 2>/dev/null),)
 build test stan:
 	docker compose exec -T -u $$(id -u):$$(id -g) laravel make -s $@ SAKO_FLAGS='$(SAKO_FLAGS)'
@@ -100,10 +114,11 @@ $(B)/sakoblade: $(SOURCES) sakostan.ini $(B)/flags
 	awk -v mains=$(B)/blade-main.sako -f framework/cgi/chapters.awk $(B)/blade-lib.sako > $(B)/blade.sako
 	$(SAKO) $(SAKO_FLAGS) -m sakostan.ini -z $@ $(B)/blade.sako
 
-# the flags are part of the build: switching between -k and the interpreter rebuilds
+# the flags and the sako version are part of the build: switching between -k and the interpreter,
+# or to another sako, rebuilds
 $(B)/flags: FORCE
 	@mkdir -p $(B)
-	@echo '$(SAKO_FLAGS)' | cmp -s - $@ || echo '$(SAKO_FLAGS)' > $@
+	@echo '$(SAKO_FLAGS) $(SAKO_VERSION)' | cmp -s - $@ || echo '$(SAKO_FLAGS) $(SAKO_VERSION)' > $@
 
 application: $(SOURCES) $(B)/flags $(B)/views.sako
 	@mkdir -p $(B) storage/logs storage/framework/tmp

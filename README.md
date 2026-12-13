@@ -278,7 +278,7 @@ sako.ini              the machine configuration, like .env, embedded in ./applic
 sako-dev.ini          the dev/test machine, like .env.testing, embedded in ./application-dev
 sakosan               artisan: the operator (make build, command bytes on the input, files, make test)
 sakostan.ini          the machine for sakostan (make stan): no drum, no tapes
-Makefile              make up, make build, make test, make stan
+Makefile              make up, make sako, make build, make test, make stan
 ```
 
 ## Your own application
@@ -293,7 +293,9 @@ make up                                  # Apache + sako in a container, http://
 ./sakosan make:model Post                # app/Models/Post.sako + database/migrations/…_create_posts_table.sako
 ./sakosan migrate
 make build                               # sakosan does it too, before every command
-make test                                # without sako on the host, build and test run in the container
+make test                                # without sako here, build and test run in the container
+make sako                                # optional: the pinned sako (docker/Dockerfile SAKO_REF) in bin/sako,
+                                         # a static binary, so make and sakosan run without the container
 make stan                                # sakostan: characters outside KW6, K)◊T texts against their numbers
 ```
 

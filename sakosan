@@ -16,8 +16,8 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 
-if ! command -v "${SAKO:-sako}" >/dev/null 2>&1; then
-    # No interpreter on the host: the container runs the command.
+if [ ! -x bin/sako ] && ! command -v "${SAKO:-sako}" >/dev/null 2>&1; then
+    # No sako here (no bin/sako from make sako, none on the PATH): the container runs the command.
     exec docker compose exec -T -u "$(id -u):$(id -g)" laravel ./sakosan "$@"
 fi
 
