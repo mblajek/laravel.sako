@@ -134,7 +134,7 @@ table.users thead tr:first-child th.group { text-align: center; border-bottom: 1
 table.users thead tr:nth-child(2) th { padding-top: .15rem; }
 th.num, td.num { text-align: right; }
 td.num + td.num, th.num + th.num { padding-left: .4rem; }
-.cut { max-width: 9rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cut { max-width: 8rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* user page (sections like Jetstream), clickable rows */
 .back { margin: 0 0 1rem -.55rem; }

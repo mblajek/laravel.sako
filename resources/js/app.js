@@ -51,9 +51,9 @@ function toast(msg) {
 const duration = m => m < 60 ? `${m} min` : `${Math.floor(m / 60)} h` + (m % 60 ? ` ${m % 60} min` : '');
 const count = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
 const when = iso => iso ? new Date(iso).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '—';
-// In a table cell: the date and the time on two lines.
-const whenLines = iso => iso ? [new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }), h('br'),
-  new Date(iso).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })] : '—';
+// In the users table, short and numeric: time to do as hh:mm, the date as dd.mm.yyyy (the time in the tooltip).
+const hhmm = m => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+const dateNum = iso => iso ? new Date(iso).toLocaleDateString('pl-PL', { day: '2-digit', month: '2-digit', year: 'numeric' }) : '—';
 // Numbers go as numbers and everything else as typed: let the backend judge it.
 const num = v => { const t = String(v ?? '').trim().replace(',', '.'); return t !== '' && !isNaN(t) ? Number(t) : t; };
 
@@ -289,8 +289,8 @@ function usersView() {
         cut(r.name, link('/app/users/' + r.id, { class: 'link', onclick: e => e.stopPropagation() }, r.name)),
         cut(r.email),
         h('td', { class: 'mono num' }, r.tasksCount), h('td', { class: 'mono num' }, r.todoCount),
-        h('td', { class: 'mono num' }, r.todoCount ? duration(r.todoMinutes) : '—'),
-        h('td', { class: 'mono' }, whenLines(r.createdAt)),
+        h('td', { class: 'mono num' }, r.todoCount ? hhmm(r.todoMinutes) : '—'),
+        h('td', { class: 'mono', title: when(r.createdAt) }, dateNum(r.createdAt)),
         h('td', {}, r.isAdmin ? h('span', { class: 'badge' }, 'admin') : h('span', { class: 'muted' }, '—'))))
         : h('tr', {}, h('td', { colspan: 8, class: 'empty' }, 'Nobody matches the filters.'))))),
     m && h('div', { class: 'pager' },
