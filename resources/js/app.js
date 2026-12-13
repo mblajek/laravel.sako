@@ -11,7 +11,7 @@ const store = {
 const state = {
   token: store.get('sako-token'), me: null, tasks: [], view: 'tasks', filter: 'all',
   editing: null, authTab: 'login', userId: null, user: null,
-  users: { rows: [], meta: null, sort: '-createdAt', page: 1, filter: { name: '', email: '' } },
+  users: { rows: [], meta: null, sort: '-createdAt', page: 1, filter: { name: '', email: '', isAdmin: '' } },
 };
 
 async function api(path, method = 'GET', body) {
@@ -92,7 +92,7 @@ function fromUrl() {
     state.view = 'users';
     state.users.sort = q.get('sort') || '-createdAt';
     state.users.page = Number(q.get('page')) || 1;
-    state.users.filter = { name: q.get('name') || '', email: q.get('email') || '' };
+    state.users.filter = { name: q.get('name') || '', email: q.get('email') || '', isAdmin: q.get('isAdmin') || '' };
   } else {
     state.view = 'tasks';
     state.filter = q.get('done') === '1' ? 'done' : q.get('done') === '0' ? 'open' : 'all';
@@ -270,17 +270,20 @@ function usersView() {
       if (again) { again.focus(); again.setSelectionRange(pos, pos); }
     }, 350);
   } });
+  // the role is a computed field too (withExists('admin')): sort and filter like any other
+  const roleFilter = h('select', { 'aria-label': 'Filter role', onchange: e => { u.filter.isAdmin = e.target.value; u.page = 1; go(usersUrl()); } },
+    [['', 'all'], ['true', 'admin'], ['false', 'user']].map(([v, text]) => h('option', { value: v, selected: u.filter.isAdmin === v }, text)));
   const open = row => go('/app/users/' + row.id);
   return [
     h('h1', {}, 'Users'),
-    h('p', { class: 'sub' }, 'Sorting, filters, task counts (withCount), time still to do (withSum of minutes, computed fields you can sort by) and pages come from the backend: ',
+    h('p', { class: 'sub' }, 'Sorting, filters, task counts (withCount), time still to do (withSum of minutes), the role (withExists): computed fields you can sort and filter by, and pages come from the backend: ',
       h('code', {}, 'QUERY /api/users'), ' with the body ', h('code', {}, JSON.stringify(usersQuery()))),
     h('div', { class: 'card table-wrap' }, h('table', { class: 'users' },
       h('thead', {},
         h('tr', {}, th('id', 'id', two), th('name', 'Name', two), th('email', 'Email', two), h('th'),
-          h('th', { colspan: 2, class: 'group' }, 'To do'), th('createdAt', 'Created', two), h('th', two, 'Role')),
+          h('th', { colspan: 2, class: 'group' }, 'To do'), th('createdAt', 'Created', two), th('isAdmin', 'Role', two)),
         h('tr', {}, th('tasksCount', 'Tasks', { class: 'num' }), th('todoCount', 'cnt', { class: 'num' }), th('todoMinutes', 'time', { class: 'num' })),
-        h('tr', { class: 'filters-row' }, h('td'), h('td', {}, filterInput('name')), h('td', {}, filterInput('email')), h('td'), h('td'), h('td'), h('td'), h('td'))),
+        h('tr', { class: 'filters-row' }, h('td'), h('td', {}, filterInput('name')), h('td', {}, filterInput('email')), h('td'), h('td'), h('td'), h('td'), h('td', {}, roleFilter))),
       h('tbody', {}, u.rows.length ? u.rows.map(r => h('tr', { class: 'click', onclick: () => open(r) },
         h('td', { class: 'mono' }, r.id),
         cut(r.name, link('/app/users/' + r.id, { class: 'link', onclick: e => e.stopPropagation() }, r.name)),

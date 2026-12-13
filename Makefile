@@ -28,7 +28,8 @@ SAKO_FLAGS ?= -k
 B    := bootstrap/cache
 # Migrations ordered by file name (date first), as in Laravel.
 MIGRATIONS := $(sort $(wildcard database/migrations/*.sako))
-LIBS   := $(B)/framework.sako $(B)/app.sako $(B)/views.sako $(B)/migration-names.sako $(B)/taken-names.sako
+LIBS   := $(B)/framework.sako $(B)/app.sako $(B)/views.sako $(B)/model-maps.sako $(B)/migration-names.sako \
+          $(B)/taken-names.sako
 # database/schema: old table layouts (model snapshots) that migrations converting rows read from
 APP    := $(wildcard app/Models/*.sako app/Http/Controllers/*.sako app/Policies/*.sako app/Console/Commands/*.sako \
             database/schema/*.sako)
@@ -80,7 +81,7 @@ test: build
 # Input as in sako.rs 1.1.x: every byte a number on its own line, -1 at the end; each file comes
 # after a line with byte 0 and the file's name. Until 1.1.x, od and awk turn the files into numbers.
 stan: $(B)/sakostan $(B)/views.sako
-	@for f in $(STAN_FILES) $(B)/views.sako; do printf '\000%s\n' "$$f"; cat "$$f"; done | od -An -v -tu1 | \
+	@for f in $(STAN_FILES) $(B)/views.sako; do printf '\000%s\n' "$$f"; awk 1 "$$f"; done | od -An -v -tu1 | \
 	    awk '{ for (i = 1; i <= NF; i++) print $$i } END { print -1 }' | $(B)/sakostan | \
 	    awk -f framework/cgi/decode.awk
 endif
@@ -101,7 +102,7 @@ $(B)/sakostan: $(SOURCES) sakostan.ini $(B)/flags
 # VWE), HTML as K)◊T texts with their TABLICA, {{ A }}, @if and @include as statements. The input
 # is the same stream of numbers as sakostan's; a template error ("BLAD WIDOKU") stops the build.
 $(B)/views.sako: $(VIEWS) $(B)/sakoblade
-	@for f in $(VIEWS); do printf '\000%s\n' "$$f"; cat "$$f"; done | od -An -v -tu1 | \
+	@for f in $(VIEWS); do printf '\000%s\n' "$$f"; awk 1 "$$f"; done | od -An -v -tu1 | \
 	    awk '{ for (i = 1; i <= NF; i++) print $$i } END { print -1 }' | $(B)/sakoblade | \
 	    awk -f framework/cgi/decode.awk > $@.new
 	@if grep ': BLAD WIDOKU' $@.new; then rm -f $@.new; exit 1; fi
@@ -126,8 +127,10 @@ application: $(SOURCES) $(B)/flags $(B)/views.sako
 	    $(MIGRATIONS) > $(B)/migrations.sako
 	cat framework/*.sako framework/models/*.sako > $(B)/framework.sako
 	cat $(APP) > $(B)/app.sako
-	awk -f framework/cgi/names.awk $(B)/framework.sako $(B)/app.sako $(B)/views.sako $(B)/migration-names.sako > $(B)/taken-names.sako
-	awk -f framework/cgi/models.awk framework/models/*.sako app/Models/*.sako > $(B)/upgrade-models.sako
+	awk -v maps=$(B)/model-maps.sako -f framework/cgi/models.awk framework/models/*.sako app/Models/*.sako \
+	    > $(B)/upgrade-models.sako
+	awk -f framework/cgi/names.awk $(B)/framework.sako $(B)/app.sako $(B)/views.sako $(B)/model-maps.sako \
+	    $(B)/migration-names.sako > $(B)/taken-names.sako
 	awk -v stubs=$(B)/route-stubs.sako -v tpl=framework/kernel/3-http.sako -f framework/cgi/routes.awk \
 	    routes/api.sako > $(B)/http-chapters.sako
 	{ echo ROZDZIAL 0; awk -f framework/cgi/include.awk framework/kernel/0-entry.sako; \
