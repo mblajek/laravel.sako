@@ -193,7 +193,7 @@ Bycie adminem to sprawa aplikacji, nie frameworka: przykład ma tabelę `admins`
 | adres | zawartość |
 |---|---|
 | 1 | licznik żądań |
-| 2, 3 | sól i sekret tokenu z bieżącego żądania (2 × 24 bity z `/dev/urandom`, ze znakiem; sekret w tokenie to ich moduł, więc w `id\|a-b` nie ma minusa); zerowane po żądaniu |
+| 2, 3 | sól i sekret tokenu z bieżącego żądania (2 × 24 bity z `/dev/urandom`, ze znakiem; sekret w tokenie to ich moduł, więc w `id\|a-b` nie ma minusa); zerowane po żądaniu i po komendzie |
 | 4 | zabrakło wierszy przy zapisie (507) |
 | 9 | przerwa techniczna (`sakosan down`) |
 | 15–19 | limit żądań (zostało, limit, `Retry-After`), status odpowiedzi do logu, czy metoda QUERY |

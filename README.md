@@ -54,7 +54,7 @@ Or open http://localhost:7683/app, create an account and add tasks there.
 - Passwords: field type 4 is `'hashed'` + `$hidden`. `Hash::make` and `Hash::check` work in SAKO.
 - Sanctum-like login: `POST /api/login` returns an `id|secret` token for `Authorization: Bearer …`. Plus `GET /api/user`, `POST /api/logout` and `PUT /api/password` with `old`, `new`, `repeat`.
 - Tasks belong to a user: the controller sets `user_id` from the token, and the `TOW` gate (a policy) lets only the owner in.
-- Nothing the client sent stays on the drum file: after every request the request bytes (with the token and the body), the parsed request object and the plaintext password for `Hash::make` are zeroed, and so are the operator's two random numbers, which after a login are the new token's secret.
+- Nothing the client sent stays on the drum file: after every request the request bytes (with the token and the body), the parsed request object and the plaintext password for `Hash::make` are zeroed, and so are the operator's two random numbers, which after a login are the new token's secret. The same goes for every `sakosan` command: its bytes, the two numbers and the object images are zeroed when it ends.
 
 **Console (`sakosan`)**
 - `sakosan` is just the operator: it builds `./application` and feeds it `CMD`, two random numbers, the time and the command's bytes. Every command (framework and application) registers itself in SAKO with `( )=CMD(SIGNATURE(), HANDLER())`; matching names and artisan-style abbreviations (`abo` → `about`, `mak:mod` → `make:model`, `mi:` → `Did you mean one of these?`), `list` with namespaces, descriptions and `Command "x" is not defined.` are all computed by the SAKO program in several passes. The operator only does what SAKO cannot: it writes files (`K)◊Z POCZATEK path` … `K)◊Z KONIEC`, zbiór being the old word for a file; the path is written like a `K)◊T` text, `APP/◊P MODELS/◊P POST.SAKO`) and runs `make test` (`K)◊O TEST`). Both are SAKO comments in KW6.
@@ -202,7 +202,7 @@ Being an admin is the application's business, not the framework's: the example h
 | address | contents |
 |---|---|
 | 1 | request counter |
-| 2, 3 | salt and token secret for the current request (2 × 24 bits from `/dev/urandom`, signed; the secret in the token is their magnitude, so `id\|a-b` has no minus); zeroed after the request |
+| 2, 3 | salt and token secret for the current request (2 × 24 bits from `/dev/urandom`, signed; the secret in the token is their magnitude, so `id\|a-b` has no minus); zeroed after the request or command |
 | 4 | ran out of rows while writing (507) |
 | 5, 6 | the signed-in user and their session (from the token), 0 = guest |
 | 7, 8 | always 0 (reading a field from a row that does not exist yet) |
