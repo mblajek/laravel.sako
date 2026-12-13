@@ -139,6 +139,11 @@ application: $(SOURCES) $(B)/flags $(B)/views.sako
 	  cat $(B)/http-chapters.sako; } > $(B)/chapters.sako
 	{ cat $(B)/chapters.sako; echo ROZDZIAL 60; cat framework/kernel/9-no-tests.sako; } > $(B)/mains.sako
 	awk -v mains=$(B)/mains.sako -f framework/cgi/chapters.awk $(LIBS) > $(B)/build.sako
+# DRUM_WORDS (DRMW in the code) at least 4096 + 43 x 704 = 34368: the buffer behind the row pool,
+# 2 words a row, holds the request bytes (1408 words with the wipe), so a smaller drum has no room
+	@awk '$$1 == "DRMW" && $$2 == "=" { n++; if ($$3 < 34368) { w = $$3; exit } } \
+	    END { if (w != "") print "DRUM_WORDS = " w ": the drum needs at least 34368 words (4096 + 43 x 704: the buffer behind the row pool holds the request bytes)"; \
+	          else if (!n) print "DRMW (DRUM_WORDS) not found in $(B)/build.sako"; exit w != "" || !n }' $(B)/build.sako >&2
 	$(SAKO) $(SAKO_FLAGS) -m sako.ini -z $(B)/application.new $(B)/build.sako
 	mv -f $(B)/application.new application
 
